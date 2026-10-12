@@ -1,0 +1,39 @@
+analysis_name: "processbench_math_numeric_pooled_500_analysis_v1"
+output_dir: "data/runs/processbench_math_numeric_pooled_500_analysis_v1"
+
+cohort:
+  role: "secondary_pooled_summary"
+  report_title: "Secondary pooled ProcessBench MATH numeric challenge"
+  description: "the disjoint 100-record pilot and 400-record confirmatory cohorts pooled after the primary confirmatory analysis, for 500 deterministically ranked records selected without outcome stratification"
+
+candidate_pools:
+  suffix_repair:
+    parts:
+      - path: "data/runs/processbench_math_numeric_openai_100_selected_verifier_suffix_one_shot_v1/candidate_pool.unblinded.jsonl"
+        sha256: "b8c41432ed744eeb1cc501f9487970ac8287844b41095b73e9261ee9c536e2fd"
+      - path: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_suffix_one_shot_v1/candidate_pool.unblinded.jsonl"
+        sha256: "5c666dac9f616298e762559a0e65459719a7758abd619cfd26cfa93f1ec2c3c5"
+  full_regeneration:
+    parts:
+      - path: "data/runs/processbench_math_numeric_openai_100_selected_verifier_full_regeneration_one_shot_v1/candidate_pool.unblinded.jsonl"
+        sha256: "7c172e1e78f7d0c3fd856941514cfbee1fbac9f4d6f37085c25bbcd119043c41"
+      - path: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1/candidate_pool.unblinded.jsonl"
+        sha256: "4f6265c8b19e734915de04ec1c28f8383c5335f3a8df91f669728559b7231b6d"
+
+policies:
+  - risk_only
+  - strict_judge_guard
+  - judge_guard
+  - oracle_guard
+
+acceptance:
+  support_tolerance: 0.05
+  max_regression_risk: 0.35
+  improvement_threshold: 0.02
+
+bootstrap:
+  method: "paired_stratified_nonparametric_percentile_bootstrap"
+  strata: "original_answer_correctness"
+  confidence_level: 0.95
+  resamples: 10000
+  seed: 20261010

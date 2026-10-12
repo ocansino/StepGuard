@@ -1,0 +1,20 @@
+analysis_name: "processbench_math_numeric_confirmatory_400_selective_routing_analysis_v1"
+output_dir: "data/runs/processbench_math_numeric_confirmatory_400_selective_routing_analysis_v1"
+protocol_role: "secondary_post_unblinding_selective_routing_controls"
+
+base_analysis_config: "configs/processbench_math_numeric_confirmatory_400_unconditional_regeneration_analysis_v1.yaml"
+
+random_routing:
+  budget: 215
+  confidence_level: 0.95
+  method: "exact_multivariate_hypergeometric_randomization"
+
+budget_curve:
+  threshold_min: 0.0
+  threshold_max: 1.0
+  threshold_step: 0.01
+  selected_threshold: 0.05
+  status: "post_hoc_descriptive"
+
+figure:
+  dpi: 300

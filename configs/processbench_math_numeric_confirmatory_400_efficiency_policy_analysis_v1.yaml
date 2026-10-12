@@ -1,0 +1,10 @@
+analysis_name: "processbench_math_numeric_confirmatory_400_efficiency_policy_analysis_v1"
+output_dir: "data/runs/processbench_math_numeric_confirmatory_400_efficiency_policy_analysis_v1"
+protocol_role: "secondary_post_hoc_offline_efficiency_policy_analysis"
+
+base_analysis_config: "configs/processbench_math_numeric_confirmatory_400_unconditional_regeneration_analysis_v1.yaml"
+
+risk_margin:
+  minimum_improvement: 0.40
+  selection_source: "processbench_math_numeric_pilot_100_post_hoc_exploration"
+  interpretation: "exploratory_not_confirmatory"

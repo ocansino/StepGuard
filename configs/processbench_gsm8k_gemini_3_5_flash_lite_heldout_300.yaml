@@ -1,0 +1,49 @@
+# BLINDED CROSS-VERIFIER HELD-OUT RUN FOR PROCESSBENCH PROTOCOL V1.
+# The verifier-only threshold was selected on the labeled 100-trace development
+# partition and is frozen here. Do not tune from held-out results.
+
+run_name: "processbench_gsm8k_gemini_3_5_flash_lite_heldout300_verifier_only_v1"
+dataset_path: "data/prepared/processbench/protocol_v1/gsm8k_heldout_300_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+model:
+  provider: "gemini"
+  name: "gemini-3.5-flash-lite"
+  prompt_id: "processbench_step_verification_v1"
+  temperature: 0.0
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 1
+  processbench_chunk_size: 5
+  nli_batch_size: 32
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  gemini_requests_per_minute: 15
+  gemini_tokens_per_minute: 250000
+  gemini_requests_per_day: 500
+  # Preserve the development run's validated three-request-per-minute cadence.
+  rate_limit_headroom_fraction: 0.20
+
+scoring:
+  risk_threshold: 0.20
+  risk_formula: "verifier_only"
+
+processbench:
+  protocol_version: 1
+  protocol_manifest_sha256: "dba97c8bf06ac5c4360d7b8e86746804371d3d6718399bf4cc133958c9298432"
+  development_analysis_path: "data/runs/processbench_gsm8k_gemini_3_5_flash_lite_development100_verifier_only_v1/development_verifier_threshold_analysis.json"
+  development_analysis_sha256: "524d1a0c9761e93610305419d49be7dda93d2787dff78cfbafbcebf5895c34b44"
+  development_predictions_sha256: "96661761f5e1a61c7f53858c6ce3486c21b5e0d01bad19c34088c168f4037108"
+  heldout_inputs_sha256: "99909a71118cca01779d22d688551d46132bcac18b3f82ffcfa420c8061a779b"
+  split: "gsm8k_heldout_300"
+  revision: "3bdcd5371ed567559a78f559c01c13a6deee7604"
+  expected_records: 300
+  verifier_max_output_tokens: 1200
+  strict_provider_errors: true
+  blinded: true
+  purpose: "cross_verifier_provider_selected_heldout_evaluation"

@@ -4,13 +4,16 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.processbench_runner import (
+    COMPACT_VERIFIER_PROMPT_CONTRACT,
     PREDICTION_SCHEMA_VERSION,
     VerifierJudgmentValidationError,
     aggregate_execution_metric_snapshots,
     archive_execution_metrics_for_resume,
+    build_compact_verifier_prompt,
     evaluate_blind_predictions,
     make_prediction_record,
     make_stepguard_score_batch,
+    parse_compact_verifier_response,
     run_blind_detector,
     run_detector,
     validate_verifier_judgments,
@@ -115,6 +118,35 @@ def fixed_score(record, earliest):
 
 
 class ProcessBenchRunnerTests(unittest.TestCase):
+    def test_compact_verifier_prompt_and_parser_preserve_step_order(self):
+        prompt = build_compact_verifier_prompt(
+            "Compute 1+1.", ["Add one and one.", "The answer is two."]
+        )
+        self.assertIn('Return JSON only: {"p_wrong":[0.0,...]}', prompt)
+        self.assertIn("exactly 2 numbers", prompt)
+        judgments = parse_compact_verifier_response(
+            '{"p_wrong":[0.05,0.8]}'
+        )
+        self.assertEqual(
+            judgments,
+            [
+                {"step_index": 0, "verdict": "valid", "p_wrong": 0.05},
+                {"step_index": 1, "verdict": "invalid", "p_wrong": 0.8},
+            ],
+        )
+
+    def test_compact_math_pilot_config_validates_offline(self):
+        config = load_config(
+            "configs/processbench_math_numeric_openai_100_compact_verifier_pilot_v1.yaml"
+        )
+        resolved = validate_runtime_config(config)
+        self.assertEqual(
+            resolved["verifier_prompt_contract"],
+            COMPACT_VERIFIER_PROMPT_CONTRACT,
+        )
+        self.assertEqual(resolved["records"], 100)
+        self.assertTrue(resolved["blinded"])
+
     def test_frozen_openai_smoke_config_validates_offline(self):
         config = load_config(
             "configs/processbench_gsm8k_openai_gpt_5_4_mini_smoke5.yaml"
@@ -145,6 +177,129 @@ class ProcessBenchRunnerTests(unittest.TestCase):
         self.assertTrue(heldout["blinded"])
         self.assertEqual(development["risk_threshold"], 0.2)
         self.assertEqual(heldout["risk_threshold"], 0.2)
+
+    def test_cross_verifier_development_configs_validate_offline(self):
+        cases = (
+            (
+                "configs/processbench_gsm8k_mistral_small_2603_development_100.yaml",
+                "mistral",
+                "mistral-small-2603",
+            ),
+            (
+                "configs/processbench_gsm8k_gemini_3_5_flash_lite_development_100.yaml",
+                "gemini",
+                "gemini-3.5-flash-lite",
+            ),
+        )
+        for path, provider, model in cases:
+            with self.subTest(provider=provider):
+                config = load_config(path)
+                resolved = validate_runtime_config(config)
+                self.assertEqual(resolved["provider"], provider)
+                self.assertEqual(resolved["model_name"], model)
+                self.assertEqual(resolved["records"], 100)
+                self.assertFalse(resolved["blinded"])
+                self.assertEqual(config.raw["scoring"]["risk_formula"], "verifier_only")
+                self.assertEqual(
+                    config.raw["processbench"]["purpose"],
+                    "cross_verifier_development_calibration_not_heldout_evidence",
+                )
+                if provider == "mistral":
+                    execution = config.raw["execution"]
+                    self.assertEqual(execution["mistral_requests_per_second"], 1.0)
+                    self.assertEqual(execution["mistral_tokens_per_minute"], 20000)
+                    self.assertEqual(execution["rate_limit_headroom_fraction"], 0.10)
+
+    def test_ministral_14b_smoke_and_development_configs_validate_offline(self):
+        cases = (
+            (
+                "configs/processbench_gsm8k_ministral_14b_2512_smoke5.yaml",
+                5,
+                1,
+                "diagnostic_smoke_test_not_reported_evaluation",
+            ),
+            (
+                "configs/processbench_gsm8k_ministral_14b_2512_development_100.yaml",
+                100,
+                5,
+                "cross_verifier_development_calibration_not_heldout_evidence",
+            ),
+        )
+        for path, expected_records, expected_chunk_size, expected_purpose in cases:
+            with self.subTest(path=path):
+                config = load_config(path)
+                resolved = validate_runtime_config(config)
+                execution = config.raw["execution"]
+
+                self.assertEqual(resolved["provider"], "mistral")
+                self.assertEqual(resolved["model_name"], "ministral-14b-2512")
+                self.assertEqual(resolved["records"], expected_records)
+                self.assertEqual(resolved["chunk_size"], expected_chunk_size)
+                self.assertFalse(resolved["blinded"])
+                self.assertEqual(config.raw["scoring"]["risk_formula"], "verifier_only")
+                self.assertEqual(
+                    config.raw["processbench"]["purpose"], expected_purpose
+                )
+                self.assertEqual(execution["max_concurrency"], 1)
+                self.assertEqual(execution["mistral_requests_per_second"], 0.5)
+                self.assertEqual(execution["mistral_tokens_per_minute"], 937500)
+                self.assertIsNone(execution["mistral_monthly_token_allowance"])
+                self.assertEqual(execution["rate_limit_headroom_fraction"], 0.20)
+
+    def test_ministral_14b_heldout_config_is_blinded_and_frozen(self):
+        config = load_config(
+            "configs/processbench_gsm8k_ministral_14b_2512_heldout_300.yaml"
+        )
+        resolved = validate_runtime_config(config)
+        processbench = config.raw["processbench"]
+        execution = config.raw["execution"]
+
+        self.assertEqual(resolved["provider"], "mistral")
+        self.assertEqual(resolved["model_name"], "ministral-14b-2512")
+        self.assertEqual(resolved["records"], 300)
+        self.assertTrue(resolved["blinded"])
+        self.assertEqual(config.raw["scoring"]["risk_formula"], "verifier_only")
+        self.assertEqual(config.raw["scoring"]["risk_threshold"], 0.20)
+        self.assertEqual(
+            processbench["purpose"],
+            "cross_verifier_provider_selected_heldout_evaluation",
+        )
+        self.assertEqual(
+            processbench["development_analysis_sha256"],
+            "983dab8b9e63ffe6cb8c964f14e58497982fe72785d824a1048f77ada2e5f0de",
+        )
+        self.assertEqual(execution["max_concurrency"], 1)
+        self.assertEqual(execution["mistral_requests_per_second"], 0.5)
+        self.assertEqual(execution["mistral_tokens_per_minute"], 937500)
+        self.assertEqual(execution["rate_limit_headroom_fraction"], 0.20)
+
+    def test_gemini_heldout_config_is_blinded_and_frozen(self):
+        config = load_config(
+            "configs/processbench_gsm8k_gemini_3_5_flash_lite_heldout_300.yaml"
+        )
+        resolved = validate_runtime_config(config)
+        processbench = config.raw["processbench"]
+        execution = config.raw["execution"]
+
+        self.assertEqual(resolved["provider"], "gemini")
+        self.assertEqual(resolved["model_name"], "gemini-3.5-flash-lite")
+        self.assertEqual(resolved["records"], 300)
+        self.assertTrue(resolved["blinded"])
+        self.assertEqual(config.raw["scoring"]["risk_formula"], "verifier_only")
+        self.assertEqual(config.raw["scoring"]["risk_threshold"], 0.20)
+        self.assertEqual(
+            processbench["purpose"],
+            "cross_verifier_provider_selected_heldout_evaluation",
+        )
+        self.assertEqual(
+            processbench["development_analysis_sha256"],
+            "524d1a0c9761e93610305419d49be7dda93d2787dff78cfbafbcebf5895c34b44",
+        )
+        self.assertEqual(execution["max_concurrency"], 1)
+        self.assertEqual(execution["gemini_requests_per_minute"], 15)
+        self.assertEqual(execution["gemini_tokens_per_minute"], 250000)
+        self.assertEqual(execution["gemini_requests_per_day"], 500)
+        self.assertEqual(execution["rate_limit_headroom_fraction"], 0.20)
 
     def test_provider_runtime_wiring_is_exercised_with_offline_fakes(self):
         records = [

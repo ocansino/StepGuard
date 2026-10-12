@@ -1,0 +1,52 @@
+run_name: "processbench_math_numeric_openai_100_selected_verifier_full_regeneration_one_shot_v1"
+dataset_path: "data/runs/processbench_math_numeric_openai_100_selected_verifier_suffix_one_shot_v1/candidate_pool.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_challenge_v1"
+  role: "harder_math_zero_shot_detector_transfer_and_full_regeneration_baseline"
+  challenge_manifest: "data/prepared/processbench/math_numeric_challenge_v1/math_numeric_challenge_100_manifest.json"
+  challenge_inputs_sha256: "42af3b6abb412b05fe83e3e9bc2b99c66860af38b121291d1fd678e16481d782"
+  challenge_gold_sha256: "4539e6afa8053129c1666ab5a1d25ab02195e5c74701c5071197cf73a434f895"
+  source_records: 100
+  detector_selection_source: "processbench_gsm8k_development_100"
+  math_recalibration: false
+  candidate_gold_blinded: true
+  reuse_original_scores: true
+  source_candidate_pool: "data/runs/processbench_math_numeric_openai_100_selected_verifier_suffix_one_shot_v1/candidate_pool.jsonl"
+  source_candidate_pool_sha256: "82cdcec92412dfd45ed9d5e357e6025229ff48177cdc017993fc43f364519971"
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "cot_steps_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  candidate_chunk_size: 25
+  nli_batch_size: 32
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  improvement_threshold: 0.02
+  max_iters: 1
+  risk_formula: "verifier_only"
+
+repair_acceptance:
+  mode: "judge_guard"
+  support_tolerance: 0.05
+  max_regression_risk: 0.35

@@ -1,0 +1,45 @@
+# UNCONDITIONAL-REGENERATION CONTROL, COMPLETION PASS.
+# Existing full-regeneration candidates cover the 215 detector-positive records.
+# This run generates one matching candidate for the 185 detector-negative records,
+# completing one gold-blind regeneration candidate for every confirmatory question.
+
+run_name: "processbench_math_numeric_openai_400_confirmatory_unconditional_regeneration_completion_v1"
+dataset_path: "data/prepared/processbench/math_numeric_confirmatory_v1/math_numeric_confirmatory_185_untriggered_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_confirmatory_v1"
+  role: "unconditional_full_regeneration_baseline_completion"
+  source_records: 400
+  generated_records: 185
+  existing_triggered_candidates: 215
+  selection_rule: "frozen_detector_negative_complement"
+  gold_blinded: true
+  challenge_inputs_sha256: "3029c5ebc2ad23caff7a27d95be771222980fd76ac2d5f8b396cda0ce34f3112"
+  detector_scored_inputs_sha256: "324cfdad0c511a23663c7b99b6fb2f15de691565d730465b12f5380375e67ad7"
+  generation_inputs_sha256: "0250ad1bb0e5cee1fec7aa2f57a62c5881df2135143879a609a1c268ef9e3cab"
+  existing_triggered_candidate_pool: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1/candidate_pool.jsonl"
+  existing_triggered_candidate_pool_sha256: "c2fee8ce2dcec5725a078278890dd0db8a6dd61f8f63ddeb059bd67388673f6c"
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "cot_steps_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  generation_chunk_size: 25
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8

@@ -36,10 +36,85 @@ from scripts.freeze_processbench_protocol import GOLD_FIELDS
 ScoreBatch = Callable[[Sequence[Mapping[str, Any]]], List[Dict[str, Any]]]
 PREDICTION_SCHEMA_VERSION = 2
 DEFAULT_VERIFIER_SCHEMA_MAX_RETRIES = 2
+STANDARD_VERIFIER_PROMPT_CONTRACT = "standard_v1"
+COMPACT_VERIFIER_PROMPT_CONTRACT = "compact_probability_array_v1"
 
 
 class VerifierJudgmentValidationError(ValueError):
     """The provider response parsed, but did not match the step contract."""
+
+
+def build_compact_verifier_prompt(question: str, steps: Sequence[str]) -> str:
+    """Build the exploratory probability-only verifier prompt."""
+    steps_block = "\n".join(
+        f"{index}: {step}" for index, step in enumerate(steps)
+    )
+    return f"""Verify each math step using only the problem, prior steps, and basic math or logic.
+Return JSON only: {{"p_wrong":[0.0,...]}}
+The array must contain exactly {len(steps)} numbers in step order. Each number is the probability in [0,1] that its step is wrong. No other keys or text.
+
+PROBLEM:
+{question.strip()}
+
+STEPS:
+{steps_block}"""
+
+
+def parse_compact_verifier_response(text: str) -> List[Dict[str, Any]]:
+    """Convert the compact probability array into StepGuard's frozen schema."""
+    value = text.strip()
+    start = value.find("{")
+    end = value.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        value = value[start : end + 1]
+    payload = json.loads(value)
+    probabilities = payload.get("p_wrong")
+    if not isinstance(probabilities, list):
+        raise ValueError("Compact verifier response has no p_wrong array")
+    judgments = []
+    for index, probability in enumerate(probabilities):
+        if (
+            not isinstance(probability, (int, float))
+            or isinstance(probability, bool)
+            or not 0.0 <= float(probability) <= 1.0
+        ):
+            raise ValueError(
+                f"Compact verifier p_wrong[{index}] must be numeric in [0,1]"
+            )
+        numeric_probability = float(probability)
+        judgments.append(
+            {
+                "step_index": index,
+                "verdict": "invalid" if numeric_probability >= 0.5 else "valid",
+                "p_wrong": numeric_probability,
+            }
+        )
+    return judgments
+
+
+class CompactProbabilityOpenAIClient(OpenAIClientWrapper):
+    """OpenAI verifier adapter used only by the compact-prompt pilot."""
+
+    def judge_steps(
+        self,
+        question: str,
+        steps: List[str],
+        *,
+        task: str = "math",
+        max_output_tokens: int = 400,
+    ) -> List[Dict[str, Any]]:
+        if task != "math":
+            raise ValueError("Compact verifier pilot supports only the math profile")
+        response = self._create_response(
+            "step_verification",
+            model=self.model,
+            input=build_compact_verifier_prompt(question, steps),
+            temperature=0.0,
+            max_output_tokens=max_output_tokens,
+        )
+        return parse_compact_verifier_response(
+            (response.output_text or "").strip()
+        )
 
 
 def _require(condition: bool, message: str) -> None:
@@ -668,6 +743,19 @@ def validate_runtime_config(cfg: RunConfig) -> Dict[str, Any]:
 
     processbench_cfg = cfg.raw.get("processbench") or {}
     _require(isinstance(processbench_cfg, dict), "processbench must be a mapping")
+    verifier_prompt_contract = processbench_cfg.get(
+        "verifier_prompt_contract", STANDARD_VERIFIER_PROMPT_CONTRACT
+    )
+    _require(
+        verifier_prompt_contract
+        in {STANDARD_VERIFIER_PROMPT_CONTRACT, COMPACT_VERIFIER_PROMPT_CONTRACT},
+        f"Unsupported verifier prompt contract: {verifier_prompt_contract!r}",
+    )
+    _require(
+        verifier_prompt_contract != COMPACT_VERIFIER_PROMPT_CONTRACT
+        or provider == "openai",
+        "The compact verifier prompt pilot currently supports only OpenAI",
+    )
     blinded = processbench_cfg.get("blinded", False)
     _require(isinstance(blinded, bool), "processbench.blinded must be a boolean")
     expected_records = processbench_cfg.get("expected_records")
@@ -706,6 +794,7 @@ def validate_runtime_config(cfg: RunConfig) -> Dict[str, Any]:
         "nli_batch_size": nli_batch_size,
         "risk_threshold": float(tau),
         "blinded": blinded,
+        "verifier_prompt_contract": verifier_prompt_contract,
     }
 
 
@@ -727,6 +816,7 @@ def _make_judge_client(
     model_name: str,
     execution_cfg: Dict[str, Any],
     metrics: ExecutionMetrics,
+    verifier_prompt_contract: str = STANDARD_VERIFIER_PROMPT_CONTRACT,
 ) -> Any:
     options = resolve_openai_execution_options(execution_cfg)
     rate_limiter = _make_rate_limiter(provider, execution_cfg, metrics)
@@ -735,6 +825,10 @@ def _make_judge_client(
         "mistral": MistralClientWrapper,
         "gemini": GeminiClient,
     }[provider]
+    if verifier_prompt_contract == COMPACT_VERIFIER_PROMPT_CONTRACT:
+        if provider != "openai":
+            raise ValueError("Compact verifier prompt pilot supports only OpenAI")
+        client_type = CompactProbabilityOpenAIClient
     return client_type(
         model=model_name,
         metrics=metrics,
@@ -1014,6 +1108,7 @@ def run_from_config(config_path: Path, *, resume: bool = False) -> Dict[str, Any
             model_name=resolved["model_name"],
             execution_cfg=execution_cfg,
             metrics=metrics,
+            verifier_prompt_contract=resolved["verifier_prompt_contract"],
         )
         score_batch = make_stepguard_score_batch(
             judge_client=judge_client,

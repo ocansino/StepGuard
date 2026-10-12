@@ -1,0 +1,40 @@
+analysis_name: "processbench_math_numeric_openai_self_intervention_400_analysis_v1"
+output_dir: "data/runs/processbench_math_numeric_openai_self_intervention_400_analysis_v1"
+study_role: "exploratory_homogeneous_openai_self_intervention"
+
+candidate_pool:
+  path: "data/runs/processbench_math_numeric_openai_self_intervention_400_full_regeneration_one_shot_v1/candidate_pool.unblinded.jsonl"
+  sha256: "b8fe5d29597a4ee8e78285a8f885dd1d1947769bdb2e4d726e87ae22b401e41d"
+
+expected:
+  records: 400
+  triggered: 66
+
+acceptance:
+  current_judge:
+    support_tolerance: 0.05
+    max_regression_risk: 0.35
+    improvement_threshold: 0.02
+  calibrated_support_guard:
+    selection_source: "processbench_math_numeric_pilot_100"
+    selection_role: "development_selected_post_hoc_replay"
+    support_tolerance: 0.05
+    max_regression_risk: 1.0
+    improvement_threshold: 0.02
+  calibrated_risk_margin:
+    selection_source: "processbench_math_numeric_pilot_100"
+    selection_role: "development_selected_post_hoc_replay"
+    minimum_risk_improvement: 0.40
+
+bootstrap:
+  method: "paired_stratified_nonparametric_percentile_bootstrap"
+  strata: "original_answer_correctness"
+  confidence_level: 0.95
+  resamples: 10000
+  seed: 20261011
+
+usage:
+  prior_triggered_pool_metrics: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1/metrics.build_candidate_pool.json"
+  base_completion_generation_metrics: "data/runs/processbench_math_numeric_openai_400_confirmatory_unconditional_regeneration_completion_v1/metrics.generate_traces.json"
+  detector_completion_metrics: "data/runs/processbench_math_numeric_openai_self_intervention_185_detector_completion_v1/metrics.processbench_score.json"
+  intervention_metrics: "data/runs/processbench_math_numeric_openai_self_intervention_400_full_regeneration_one_shot_v1/metrics.build_candidate_pool.json"

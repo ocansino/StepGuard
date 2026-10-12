@@ -1,0 +1,59 @@
+# PAIRED CONFIRMATORY REPAIR-SCOPE BASELINE.
+# Reuses the exact original detector scores and trigger set from the frozen suffix pool.
+# Gold labels remain sealed until this candidate pool is complete.
+
+run_name: "processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1"
+dataset_path: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_suffix_one_shot_v1/candidate_pool.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_confirmatory_v1"
+  cohort_role: "paired_confirmatory_baseline"
+  role: "full_regeneration_repair_scope_comparison"
+  challenge_manifest: "data/prepared/processbench/math_numeric_confirmatory_v1/math_numeric_confirmatory_400_manifest.json"
+  challenge_inputs_sha256: "3029c5ebc2ad23caff7a27d95be771222980fd76ac2d5f8b396cda0ce34f3112"
+  challenge_gold_sha256: "a1921d3ced8d61137d1e1993a182e06ca356e80763efa779bf6a676187a169fd"
+  source_candidate_pool: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_suffix_one_shot_v1/candidate_pool.jsonl"
+  source_candidate_pool_sha256: "e1331b6040c99bdc574513965b5ce059b0e029e05183210784ebb8159c4290bb"
+  source_records: 400
+  expected_triggers: 215
+  detector_selection_source: "processbench_gsm8k_development_100"
+  math_recalibration: false
+  candidate_gold_blinded: true
+  protocol_frozen_before_gold_join: true
+  reuse_original_scores: true
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "cot_steps_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  candidate_chunk_size: 25
+  nli_batch_size: 32
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  improvement_threshold: 0.02
+  max_iters: 1
+  risk_formula: "verifier_only"
+
+repair_acceptance:
+  mode: "judge_guard"
+  support_tolerance: 0.05
+  max_regression_risk: 0.35

@@ -1,0 +1,45 @@
+# EXPLORATORY COMPACT-PROMPT PILOT ON THE PREVIOUSLY EXAMINED 100-RECORD
+# PROCESSBENCH MATH DEVELOPMENT COHORT. THIS IS NOT HELD-OUT EVIDENCE.
+
+run_name: "processbench_math_numeric_openai_100_compact_verifier_pilot_v1"
+dataset_path: "data/prepared/processbench/math_numeric_challenge_v1/math_numeric_challenge_100_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "processbench_compact_probability_array_v1"
+  temperature: 0.0
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 1
+  processbench_chunk_size: 5
+  nli_batch_size: 32
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  risk_formula: "verifier_only"
+
+processbench:
+  protocol_version: 1
+  challenge_manifest_path: "data/prepared/processbench/math_numeric_challenge_v1/math_numeric_challenge_100_manifest.json"
+  challenge_inputs_sha256: "42af3b6abb412b05fe83e3e9bc2b99c66860af38b121291d1fd678e16481d782"
+  challenge_gold_sha256: "4539e6afa8053129c1666ab5a1d25ab02195e5c74701c5071197cf73a434f895"
+  detector_selection_source: "processbench_math_numeric_pilot_100_previously_examined"
+  split: "math_numeric_challenge_100"
+  revision: "3bdcd5371ed567559a78f559c01c13a6deee7604"
+  expected_records: 100
+  verifier_prompt_contract: "compact_probability_array_v1"
+  verifier_max_output_tokens: 400
+  strict_provider_errors: true
+  blinded: true
+  purpose: "exploratory_compact_prompt_efficiency_pilot_not_heldout_evidence"

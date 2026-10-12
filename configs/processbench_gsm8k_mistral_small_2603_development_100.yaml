@@ -1,0 +1,50 @@
+# CROSS-VERIFIER PROCESSBENCH DEVELOPMENT RUN.
+# Calibration is permitted on this labeled 100-trace partition.
+# Do not interpret development metrics as held-out evidence.
+
+run_name: "processbench_gsm8k_mistral_small_2603_development100_verifier_only_v2"
+dataset_path: "data/prepared/processbench/protocol_v1/gsm8k_development_100.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+model:
+  provider: "mistral"
+  name: "mistral-small-2603"
+  prompt_id: "processbench_step_verification_v1"
+  temperature: 0.0
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 1
+  processbench_chunk_size: 5
+  nli_batch_size: 32
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  # Rechecked in the Mistral Admin Panel on 2026-09-23.
+  mistral_requests_per_second: 1.00
+  mistral_tokens_per_minute: 20000
+  mistral_monthly_token_allowance: null
+  # 1 RPS * 60 * 0.10 = 6 requests/minute. This is deliberately below the
+  # request limit and leaves token headroom for the longest development traces.
+  rate_limit_headroom_fraction: 0.10
+
+scoring:
+  # Threshold 0.20 is only the run-time export threshold. The raw verifier
+  # probabilities are retained and the final provider-specific threshold is
+  # selected offline from the frozen grid on this development partition.
+  risk_threshold: 0.20
+  risk_formula: "verifier_only"
+
+processbench:
+  protocol_version: 1
+  protocol_manifest_sha256: "dba97c8bf06ac5c4360d7b8e86746804371d3d6718399bf4cc133958c9298432"
+  split: "gsm8k_development_100"
+  revision: "3bdcd5371ed567559a78f559c01c13a6deee7604"
+  expected_records: 100
+  verifier_max_output_tokens: 1200
+  strict_provider_errors: true
+  blinded: false
+  purpose: "cross_verifier_development_calibration_not_heldout_evidence"

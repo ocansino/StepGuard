@@ -1,0 +1,63 @@
+# EXPLORATORY HOMOGENEOUS OPENAI -> OPENAI SELF-INTERVENTION STUDY.
+# The base cohort is the complete 400-record unconditional-regeneration set.
+# Original scores are frozen and gold-blind. ProcessBench Qwen error-step labels
+# do not apply; evaluation is limited to MATH final-answer outcomes and operating
+# metrics unless these OpenAI traces are separately annotated.
+
+run_name: "processbench_math_numeric_openai_self_intervention_400_full_regeneration_one_shot_v1"
+dataset_path: "data/prepared/processbench/math_numeric_openai_self_intervention_v1/openai_base_400_scored_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_openai_self_intervention_v1"
+  cohort_role: "exploratory_homogeneous_provider_self_intervention"
+  role: "openai_initial_generation_then_stepguard_full_regeneration"
+  source_records: 400
+  expected_triggers: 66
+  base_generator: "gpt-5.4-mini-2026-03-17"
+  intervention_provider: "openai"
+  same_model_for_base_and_intervention: true
+  process_labels_applicable: false
+  final_answer_gold_applicable: true
+  candidate_gold_blinded: true
+  reuse_original_scores: true
+  scored_inputs_sha256: "b4c62e1b430de9ee74ea3b08408b8d1993be6bfee3db58ef6717ceef38440add"
+  reused_score_source: "data/prepared/processbench/math_numeric_openai_self_intervention_v1/openai_base_215_reused_scored.jsonl"
+  reused_score_source_sha256: "081ac7ba571aacc8173ce9ac60a849523de31533c3424f2241fd7285f7b3d229"
+  detector_completion_predictions: "data/runs/processbench_math_numeric_openai_self_intervention_185_detector_completion_v1/processbench_predictions.jsonl"
+  detector_completion_predictions_sha256: "8ce785908ea053dcf01c6993cdf613551c41fda7aa29458465bb1adfcaca427d"
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "cot_steps_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  candidate_chunk_size: 25
+  nli_batch_size: 32
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  improvement_threshold: 0.02
+  max_iters: 1
+  risk_formula: "verifier_only"
+
+repair_acceptance:
+  mode: "judge_guard"
+  support_tolerance: 0.05
+  max_regression_risk: 0.35

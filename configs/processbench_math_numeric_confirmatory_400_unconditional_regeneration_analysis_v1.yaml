@@ -1,0 +1,43 @@
+analysis_name: "processbench_math_numeric_confirmatory_400_unconditional_regeneration_analysis_v1"
+output_dir: "data/runs/processbench_math_numeric_confirmatory_400_unconditional_regeneration_analysis_v1"
+protocol_role: "secondary_post_unblinding_diagnostic_control"
+
+full_regeneration_candidate_pool:
+  path: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1/candidate_pool.unblinded.jsonl"
+  sha256: "4f6265c8b19e734915de04ec1c28f8383c5335f3a8df91f669728559b7231b6d"
+
+untriggered_inputs:
+  path: "data/prepared/processbench/math_numeric_confirmatory_v1/math_numeric_confirmatory_185_untriggered_inputs.jsonl"
+  sha256: "0250ad1bb0e5cee1fec7aa2f57a62c5881df2135143879a609a1c268ef9e3cab"
+
+untriggered_completion:
+  path: "data/runs/processbench_math_numeric_openai_400_confirmatory_unconditional_regeneration_completion_v1/generated.jsonl"
+  sha256: "0e0d94b6e390beee9802152388aae4ff6c836fcfb6012a4868c81677af336aa2"
+
+generation_contract:
+  model: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "cot_steps_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+expected:
+  records: 400
+  triggered: 215
+  untriggered: 185
+
+acceptance:
+  support_tolerance: 0.05
+  max_regression_risk: 0.35
+  improvement_threshold: 0.02
+
+bootstrap:
+  method: "paired_stratified_nonparametric_percentile_bootstrap"
+  strata: "original_answer_correctness"
+  confidence_level: 0.95
+  resamples: 10000
+  seed: 20261011
+
+metrics:
+  detector: "data/runs/processbench_math_numeric_openai_400_confirmatory_detector_transfer_v1/metrics.processbench_score.json"
+  triggered_candidate_pool: "data/runs/processbench_math_numeric_openai_400_confirmatory_selected_verifier_full_regeneration_one_shot_v1/metrics.build_candidate_pool.json"
+  untriggered_completion: "data/runs/processbench_math_numeric_openai_400_confirmatory_unconditional_regeneration_completion_v1/metrics.generate_traces.json"
