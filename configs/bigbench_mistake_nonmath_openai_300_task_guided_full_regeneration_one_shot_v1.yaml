@@ -1,0 +1,62 @@
+# PAIRED REPAIR-SCOPE COMPARISON.
+# Before this run, freeze and record the completed suffix candidate-pool hash.
+# The full-regeneration pool reuses the suffix pool's original scores and exact
+# trigger set; it does not reuse suffix candidates.
+
+run_name: "bigbench_mistake_nonmath_openai_300_task_guided_full_regeneration_one_shot_v1"
+dataset_path: "data/runs/bigbench_mistake_nonmath_openai_300_task_guided_suffix_one_shot_v1/candidate_pool.jsonl"
+output_dir: "data/runs"
+task_profile: "bigbench_mistake"
+
+experiment:
+  protocol_id: "bigbench_mistake_nonmath_intervention_v1"
+  role: "paired_secondary_repair_scope_comparison"
+  intervention_manifest: "data/prepared/bigbench_mistake/intervention_v1/intervention_manifest.json"
+  source_candidate_pool: "data/runs/bigbench_mistake_nonmath_openai_300_task_guided_suffix_one_shot_v1/candidate_pool.jsonl"
+  source_candidate_pool_sha256: "a95f890b994698559e94992181be019ba7f109a99a8ef755c43e7413691bcfa6"
+  source_records: 300
+  expected_triggers: 196
+  candidates_per_trigger: 1
+  candidate_gold_blinded: true
+  detector_outcomes_known_before_candidate_protocol: true
+  candidate_outcomes_unknown_at_protocol_freeze: true
+  reuse_original_scores: true
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "bigbench_mistake_full_regeneration_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+verifier:
+  prompt_contract: "bigbench_task_guided_probability_array_v2"
+  max_output_tokens: 400
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  candidate_chunk_size: 25
+  nli_batch_size: 32
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  improvement_threshold: 0.02
+  max_iters: 1
+  risk_formula: "verifier_only"
+
+repair_acceptance:
+  mode: "judge_guard"
+  support_tolerance: 0.05
+  max_regression_risk: 0.35
+

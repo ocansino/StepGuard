@@ -91,6 +91,9 @@ class ExecutionMetrics:
         error_type: Optional[str] = None,
         logical_call: bool = True,
         retry_delay_seconds: float = 0.0,
+        response_status: Optional[str] = None,
+        incomplete_reason: Optional[str] = None,
+        output_token_limit: Optional[int] = None,
     ) -> None:
         if not self.enabled:
             return
@@ -117,6 +120,10 @@ class ExecutionMetrics:
                     "total_tokens": 0,
                     "cached_input_tokens": 0,
                     "reasoning_output_tokens": 0,
+                    "max_output_tokens_observed": 0,
+                    "output_token_limit_hits": 0,
+                    "response_statuses": {},
+                    "incomplete_reasons": {},
                     "error_types": {},
                 },
             )
@@ -154,6 +161,45 @@ class ExecutionMetrics:
 
             if usage_was_reported:
                 entry["usage_reported_calls"] += 1
+
+            output_tokens = usage.get("output_tokens")
+            if (
+                isinstance(output_tokens, (int, float))
+                and not isinstance(output_tokens, bool)
+            ):
+                observed_output_tokens = max(0, int(output_tokens))
+                entry["max_output_tokens_observed"] = max(
+                    entry["max_output_tokens_observed"],
+                    observed_output_tokens,
+                )
+
+                if (
+                    isinstance(output_token_limit, int)
+                    and not isinstance(output_token_limit, bool)
+                    and output_token_limit > 0
+                    and observed_output_tokens >= output_token_limit
+                ):
+                    entry["output_token_limit_hits"] += 1
+
+            normalized_status = (
+                str(response_status).strip()
+                if response_status is not None
+                else ""
+            )
+            if normalized_status:
+                entry["response_statuses"][normalized_status] = (
+                    entry["response_statuses"].get(normalized_status, 0) + 1
+                )
+
+            normalized_reason = (
+                str(incomplete_reason).strip()
+                if incomplete_reason is not None
+                else ""
+            )
+            if normalized_reason:
+                entry["incomplete_reasons"][normalized_reason] = (
+                    entry["incomplete_reasons"].get(normalized_reason, 0) + 1
+                )
 
             self._mark_snapshot_dirty_locked()
 
@@ -390,6 +436,12 @@ class ExecutionMetrics:
                 key: {
                     **value,
                     "error_types": dict(value["error_types"]),
+                    "response_statuses": dict(
+                        value["response_statuses"]
+                    ),
+                    "incomplete_reasons": dict(
+                        value["incomplete_reasons"]
+                    ),
                 }
                 for key, value in self._operations.items()
             },

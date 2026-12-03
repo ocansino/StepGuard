@@ -1,0 +1,44 @@
+# GOLD-BLIND GPT-5.5 PRE-RUN SMOKE TEST.
+# These five records come from the previously examined 100-record pilot cohort.
+# They are disjoint from the untouched 400-record confirmatory cohort. The run
+# validates model access, request compatibility, output limits, usage metrics,
+# and billing attribution before the larger selective-escalation experiment.
+
+run_name: "processbench_math_numeric_openai_gpt_5_5_smoke5_v1"
+dataset_path: "data/prepared/processbench/math_numeric_gpt_5_5_smoke_v1/math_numeric_gpt_5_5_smoke_5_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_gpt_5_5_selective_escalation_v1"
+  role: "pre_main_generation_and_billing_smoke"
+  source_cohort: "previously_examined_math_numeric_challenge_100"
+  records: 5
+  gold_blinded: true
+  smoke_inputs_sha256: "e2376447c10c1a370d60cac20a7d32c3657aec0b6044c95da9b89c959777df49"
+  main_confirmatory_cohort_untouched: true
+  purpose: "validate pinned model access, generation contract, usage metrics, output budget, and organization billing attribution before freezing the 400-record candidate protocol"
+
+model:
+  provider: "openai"
+  name: "gpt-5.5-2026-04-23"
+  prompt_id: "cot_steps_v1"
+  reasoning_effort: "medium"
+  # Temperature is intentionally omitted: GPT-5.5 uses reasoning here, and
+  # OpenAI does not support sampling controls when reasoning is enabled.
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 1
+  generation_chunk_size: 1
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 180.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 30
+  rate_limit_headroom_fraction: 0.8

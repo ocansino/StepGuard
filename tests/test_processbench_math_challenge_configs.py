@@ -40,6 +40,16 @@ UNCONDITIONAL_COMPLETION_CONFIG_PATH = (
     / "configs"
     / "processbench_math_numeric_openai_400_confirmatory_unconditional_regeneration_completion_v1.yaml"
 )
+GPT_5_5_SMOKE_CONFIG_PATH = (
+    ROOT
+    / "configs"
+    / "processbench_math_numeric_openai_gpt_5_5_smoke5_v1.yaml"
+)
+GPT_5_5_MAIN_CONFIG_PATH = (
+    ROOT
+    / "configs"
+    / "processbench_math_numeric_openai_gpt_5_5_400_regeneration_v1.yaml"
+)
 
 
 def sha256_file(path: Path) -> str:
@@ -51,6 +61,73 @@ def sha256_file(path: Path) -> str:
 
 
 class ProcessBenchMathChallengeConfigTests(unittest.TestCase):
+    def test_gpt_5_5_main_regeneration_freezes_untouched_confirmatory_cohort(self):
+        config = load_config(GPT_5_5_MAIN_CONFIG_PATH).raw
+        experiment = config["experiment"]
+        main_path = ROOT / config["dataset_path"]
+        main_rows = list(read_jsonl(main_path))
+        smoke_config = load_config(GPT_5_5_SMOKE_CONFIG_PATH).raw
+        smoke_rows = list(read_jsonl(ROOT / smoke_config["dataset_path"]))
+
+        self.assertEqual(config["model"]["name"], "gpt-5.5-2026-04-23")
+        self.assertEqual(config["model"]["reasoning_effort"], "medium")
+        self.assertNotIn("temperature", config["model"])
+        self.assertEqual(config["model"]["max_output_tokens"], 1600)
+        self.assertEqual(config["candidate_generation"]["mode"], "full_regeneration")
+        self.assertEqual(experiment["source_records"], 400)
+        self.assertTrue(experiment["gold_blinded"])
+        self.assertTrue(experiment["protocol_frozen_before_generation"])
+        self.assertEqual(
+            sha256_file(main_path),
+            experiment["source_inputs_sha256"],
+        )
+        self.assertEqual(len(main_rows), 400)
+        self.assertFalse(
+            {row["id"] for row in main_rows}
+            & {row["id"] for row in smoke_rows}
+        )
+
+        gold_fields = {
+            "gold_answer",
+            "gold_label",
+            "gold_earliest_bad_step",
+            "final_answer_correct",
+        }
+        self.assertTrue(all(not gold_fields.intersection(row) for row in main_rows))
+
+    def test_gpt_5_5_smoke_is_pinned_blinded_and_disjoint_from_main_cohort(self):
+        config = load_config(GPT_5_5_SMOKE_CONFIG_PATH).raw
+        experiment = config["experiment"]
+        smoke_path = ROOT / config["dataset_path"]
+        smoke_rows = list(read_jsonl(smoke_path))
+        main_config = load_config(CONFIRMATORY_DETECTOR_CONFIG_PATH).raw
+        main_rows = list(read_jsonl(ROOT / main_config["dataset_path"]))
+
+        self.assertEqual(config["model"]["name"], "gpt-5.5-2026-04-23")
+        self.assertEqual(config["model"]["reasoning_effort"], "medium")
+        self.assertEqual(config["model"]["max_output_tokens"], 1600)
+        self.assertEqual(config["execution"]["max_concurrency"], 1)
+        self.assertEqual(experiment["records"], 5)
+        self.assertTrue(experiment["gold_blinded"])
+        self.assertTrue(experiment["main_confirmatory_cohort_untouched"])
+        self.assertEqual(
+            sha256_file(smoke_path),
+            experiment["smoke_inputs_sha256"],
+        )
+        self.assertEqual(len(smoke_rows), 5)
+        self.assertFalse(
+            {row["id"] for row in smoke_rows}
+            & {row["id"] for row in main_rows}
+        )
+
+        gold_fields = {
+            "gold_answer",
+            "gold_label",
+            "gold_earliest_bad_step",
+            "final_answer_correct",
+        }
+        self.assertTrue(all(not gold_fields.intersection(row) for row in smoke_rows))
+
     def test_configs_freeze_the_same_zero_shot_detector_and_candidate_budget(self):
         configs = [load_config(path).raw for path in CONFIG_PATHS]
         self.assertEqual(

@@ -1,0 +1,74 @@
+analysis_name: "bigbench_mistake_nonmath_gpt_5_5_routing_confirmation_completed200_analysis_v1"
+output_dir: "data/runs/bigbench_mistake_nonmath_gpt_5_5_routing_confirmation_completed200_analysis_v1"
+study_role: "pre_unblinding_task_scope_amendment_after_systematic_generation_failure"
+
+protocol:
+  path: "data/prepared/bigbench_mistake/routing_confirmation_v1/routing_confirmation_300_manifest.json"
+  sha256: "a657378c0e19e4e2c02cd6c8f439cae00659412249c597690f46be5d44299b93"
+  original_records: 300
+  included_tasks:
+    - "logical_deduction"
+    - "tracking_shuffled_objects"
+  excluded_task: "word_sorting"
+  included_records: 200
+  scope_amendment_timing: "after blind completion audit and before label access"
+  exclusion_reason: "all 100 first-pass word-sorting generations hit the 3200-token cap; 99 of 100 remained incomplete at 6400 tokens; no further rerun was attempted because the prepaid research balance fell from $50 to $21"
+
+inputs:
+  path: "data/prepared/bigbench_mistake/routing_confirmation_v1/routing_confirmation_300_inputs.jsonl"
+  sha256: "1f851548bcbb657523c9e62a19fcb1eb6fb9e5fe1e833fc2454c9590f284c3b7"
+
+labels:
+  path: "data/prepared/bigbench_mistake/routing_confirmation_v1/routing_confirmation_300_labels.jsonl"
+  sha256: "b517e59b2918d5e073576ce1c63f59a016f5bcc38f162a25cfd171000e80f780"
+
+detector:
+  path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_4_mini_routing_confirmation300_v1/processbench_predictions.jsonl"
+  sha256: "523b7becab4db6a4471ef1107b68994d4c696cce6195b9b9aab93b10e8756bf2"
+  metrics_path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_4_mini_routing_confirmation300_v1/metrics.processbench_score.json"
+  metrics_sha256: "30bf715683d92c193daf0505cd6650943411eed79ac3f727d692b4dcaed3b1dd"
+
+generation:
+  path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation300_regeneration_v1/generated.jsonl"
+  sha256: "d814fce30af2c1f1e14983cad7cf5b590a9281bb5a0190068fa0f1905bc19471"
+  metrics_path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation300_regeneration_v1/metrics.generate_traces.json"
+  metrics_sha256: "f5d076984df0fa5b10986d363f69177ad4f57d64226b09b64a12b4ceb07cb390"
+  first_pass_output_cap: 3200
+  failed_records: 100
+
+failed_retry:
+  path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation_retry100_v1/generated.jsonl"
+  sha256: "efd9472d01d1548572466c4c91b4b050a438ddd8af8514a162159bc436aec408"
+  metrics_path: "data/runs/bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation_retry100_v1/metrics.generate_traces.json"
+  metrics_sha256: "32ad6cedc87d3fc4631b4a3f41f70e9c78c13a16f56377dd4f76c9870bf36d22"
+  output_cap: 6400
+  completed_records: 1
+  incomplete_records: 99
+
+policies:
+  budget:
+    label: "Budget"
+    selector: "verifier_threshold"
+    threshold: 0.05
+    status: "frozen_threshold_transfer"
+  balanced:
+    label: "Balanced"
+    selector: "verifier_threshold"
+    threshold: 0.01
+    status: "frozen_threshold_transfer"
+  performance:
+    label: "Performance"
+    selector: "risk_nli_ranked_budget"
+    budget: 168
+    status: "pre_unblinding_scope_transfer"
+    derivation: "nearest whole-record transfer of 335/400 MATH coverage to 200 records"
+
+pricing:
+  status: "retail_equivalent_assumption_reverify_before_publication"
+  gpt_5_4_mini:
+    input_usd_per_million: 0.75
+    output_usd_per_million: 4.50
+  gpt_5_5:
+    input_usd_per_million: 5.00
+    output_usd_per_million: 30.00
+

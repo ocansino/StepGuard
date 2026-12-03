@@ -28,6 +28,7 @@ from src.providers.gemini_client import GeminiClient
 from src.providers.mistral_client import MistralClientWrapper
 from src.providers.openai_client import OpenAIClientWrapper
 from src.scorers.nli import NLIScorer
+from src.task_profiles import build_bigbench_task_guided_verifier_prompt
 
 from scripts.processbench import evaluate_prediction_records
 from scripts.freeze_processbench_protocol import GOLD_FIELDS
@@ -38,18 +39,34 @@ PREDICTION_SCHEMA_VERSION = 2
 DEFAULT_VERIFIER_SCHEMA_MAX_RETRIES = 2
 STANDARD_VERIFIER_PROMPT_CONTRACT = "standard_v1"
 COMPACT_VERIFIER_PROMPT_CONTRACT = "compact_probability_array_v1"
+BIGBENCH_TASK_GUIDED_VERIFIER_PROMPT_CONTRACT = (
+    "bigbench_task_guided_probability_array_v2"
+)
 
 
 class VerifierJudgmentValidationError(ValueError):
     """The provider response parsed, but did not match the step contract."""
 
 
-def build_compact_verifier_prompt(question: str, steps: Sequence[str]) -> str:
+def build_compact_verifier_prompt(
+    question: str,
+    steps: Sequence[str],
+    *,
+    task_profile: str = "math",
+) -> str:
     """Build the exploratory probability-only verifier prompt."""
     steps_block = "\n".join(
         f"{index}: {step}" for index, step in enumerate(steps)
     )
-    return f"""Verify each math step using only the problem, prior steps, and basic math or logic.
+    scope = (
+        "each math step using only the problem, prior steps, and basic math or logic"
+        if task_profile == "math"
+        else (
+            "each reasoning step using only the self-contained problem, prior steps, "
+            "and basic logic"
+        )
+    )
+    return f"""Verify {scope}.
 Return JSON only: {{"p_wrong":[0.0,...]}}
 The array must contain exactly {len(steps)} numbers in step order. Each number is the probability in [0,1] that its step is wrong. No other keys or text.
 
@@ -103,12 +120,46 @@ class CompactProbabilityOpenAIClient(OpenAIClientWrapper):
         task: str = "math",
         max_output_tokens: int = 400,
     ) -> List[Dict[str, Any]]:
-        if task != "math":
-            raise ValueError("Compact verifier pilot supports only the math profile")
+        if task not in {"math", "bigbench_mistake"}:
+            raise ValueError(
+                "Compact verifier pilot supports only math and "
+                "bigbench_mistake profiles"
+            )
         response = self._create_response(
             "step_verification",
             model=self.model,
-            input=build_compact_verifier_prompt(question, steps),
+            input=build_compact_verifier_prompt(
+                question,
+                steps,
+                task_profile=task,
+            ),
+            temperature=0.0,
+            max_output_tokens=max_output_tokens,
+        )
+        return parse_compact_verifier_response(
+            (response.output_text or "").strip()
+        )
+
+
+class BigBenchTaskGuidedOpenAIClient(OpenAIClientWrapper):
+    """OpenAI adapter for the frozen task-guided non-math verifier."""
+
+    def judge_steps(
+        self,
+        question: str,
+        steps: List[str],
+        *,
+        task: str = "bigbench_mistake",
+        max_output_tokens: int = 400,
+    ) -> List[Dict[str, Any]]:
+        if task != "bigbench_mistake":
+            raise ValueError(
+                "Task-guided verifier supports only bigbench_mistake"
+            )
+        response = self._create_response(
+            "step_verification",
+            model=self.model,
+            input=build_bigbench_task_guided_verifier_prompt(question, steps),
             temperature=0.0,
             max_output_tokens=max_output_tokens,
         )
@@ -202,7 +253,7 @@ def validate_verifier_judgments(
 def _schema_retry_question(question: str, step_count: int) -> str:
     return (
         question.rstrip()
-        + "\n\n[VERIFIER OUTPUT CONTRACT - NOT PART OF THE MATH PROBLEM]\n"
+        + "\n\n[VERIFIER OUTPUT CONTRACT - NOT PART OF THE QUESTION]\n"
         + f"The supplied STEPS list contains exactly {step_count} steps. "
         + f"Return exactly {step_count} result objects, using step_index 0 "
         + f"through {step_count - 1} exactly once each. Do not split a supplied "
@@ -252,6 +303,7 @@ def make_stepguard_score_batch(
     nli: Any,
     tau: float,
     scoring_cfg: Mapping[str, Any],
+    task_profile: str = "math",
     verifier_max_output_tokens: int = 1200,
     verifier_schema_max_retries: int = DEFAULT_VERIFIER_SCHEMA_MAX_RETRIES,
 ) -> ScoreBatch:
@@ -282,7 +334,7 @@ def make_stepguard_score_batch(
                 judge_results = judge_client.judge_steps(
                     question=question,
                     steps=steps,
-                    task="math",
+                    task=task_profile,
                     max_output_tokens=verifier_max_output_tokens,
                 )
                 try:
@@ -696,7 +748,14 @@ def _parse_json_object(value: str, option_name: str) -> Dict[str, Any]:
 
 
 def validate_runtime_config(cfg: RunConfig) -> Dict[str, Any]:
-    _require(cfg.raw.get("task_profile") == "math", "ProcessBench task_profile must be math")
+    task_profile = cfg.raw.get("task_profile")
+    _require(
+        task_profile in {"math", "bigbench_mistake"},
+        (
+            "ProcessBench task_profile must be math or "
+            "bigbench_mistake"
+        ),
+    )
     model_cfg = cfg.raw.get("model")
     _require(isinstance(model_cfg, dict), "model configuration must be a mapping")
     provider = model_cfg.get("provider")
@@ -748,13 +807,25 @@ def validate_runtime_config(cfg: RunConfig) -> Dict[str, Any]:
     )
     _require(
         verifier_prompt_contract
-        in {STANDARD_VERIFIER_PROMPT_CONTRACT, COMPACT_VERIFIER_PROMPT_CONTRACT},
+        in {
+            STANDARD_VERIFIER_PROMPT_CONTRACT,
+            COMPACT_VERIFIER_PROMPT_CONTRACT,
+            BIGBENCH_TASK_GUIDED_VERIFIER_PROMPT_CONTRACT,
+        },
         f"Unsupported verifier prompt contract: {verifier_prompt_contract!r}",
     )
     _require(
         verifier_prompt_contract != COMPACT_VERIFIER_PROMPT_CONTRACT
         or provider == "openai",
         "The compact verifier prompt pilot currently supports only OpenAI",
+    )
+    _require(
+        verifier_prompt_contract != BIGBENCH_TASK_GUIDED_VERIFIER_PROMPT_CONTRACT
+        or (provider == "openai" and task_profile == "bigbench_mistake"),
+        (
+            "The task-guided verifier prompt supports only OpenAI with the "
+            "bigbench_mistake task profile"
+        ),
     )
     blinded = processbench_cfg.get("blinded", False)
     _require(isinstance(blinded, bool), "processbench.blinded must be a boolean")
@@ -795,6 +866,7 @@ def validate_runtime_config(cfg: RunConfig) -> Dict[str, Any]:
         "risk_threshold": float(tau),
         "blinded": blinded,
         "verifier_prompt_contract": verifier_prompt_contract,
+        "task_profile": task_profile,
     }
 
 
@@ -829,6 +901,10 @@ def _make_judge_client(
         if provider != "openai":
             raise ValueError("Compact verifier prompt pilot supports only OpenAI")
         client_type = CompactProbabilityOpenAIClient
+    elif verifier_prompt_contract == BIGBENCH_TASK_GUIDED_VERIFIER_PROMPT_CONTRACT:
+        if provider != "openai":
+            raise ValueError("Task-guided verifier prompt supports only OpenAI")
+        client_type = BigBenchTaskGuidedOpenAIClient
     return client_type(
         model=model_name,
         metrics=metrics,
@@ -888,6 +964,17 @@ def _merge_error_counts(entries: Sequence[Mapping[str, Any]]) -> Dict[str, int]:
     return merged
 
 
+def _merge_named_counts(
+    entries: Sequence[Mapping[str, Any]],
+    field: str,
+) -> Dict[str, int]:
+    merged: Dict[str, int] = {}
+    for entry in entries:
+        for name, count in (entry.get(field) or {}).items():
+            merged[str(name)] = merged.get(str(name), 0) + int(count)
+    return merged
+
+
 def aggregate_execution_metric_snapshots(
     snapshots: Sequence[Mapping[str, Any]],
 ) -> Dict[str, Any]:
@@ -922,11 +1009,24 @@ def aggregate_execution_metric_snapshots(
             [{"entry": entry} for entry in entries],
             "entry",
         )
+        if any("max_output_tokens_observed" in entry for entry in entries):
+            numeric["max_output_tokens_observed"] = max(
+                int(entry.get("max_output_tokens_observed", 0))
+                for entry in entries
+            )
         operations[key] = {
             "provider": template.get("provider"),
             "operation": template.get("operation"),
             **numeric,
             "error_types": _merge_error_counts(entries),
+            "response_statuses": _merge_named_counts(
+                entries,
+                "response_statuses",
+            ),
+            "incomplete_reasons": _merge_named_counts(
+                entries,
+                "incomplete_reasons",
+            ),
         }
 
     wait_keys = sorted(
@@ -1067,7 +1167,7 @@ def run_from_config(config_path: Path, *, resume: bool = False) -> Dict[str, Any
         execution_config=execution_cfg,
         context={
             "dataset_path": cfg.dataset_path,
-            "task_profile": "math",
+            "task_profile": resolved["task_profile"],
             "model": model_cfg,
             "processbench": processbench_cfg,
             "resume": {
@@ -1115,6 +1215,7 @@ def run_from_config(config_path: Path, *, resume: bool = False) -> Dict[str, Any
             nli=nli,
             tau=resolved["risk_threshold"],
             scoring_cfg=scoring_cfg,
+            task_profile=resolved["task_profile"],
             verifier_max_output_tokens=int(
                 processbench_cfg.get("verifier_max_output_tokens", 1200)
             ),

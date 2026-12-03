@@ -37,6 +37,8 @@ class ExecutionMetricsTests(unittest.TestCase):
                     "cached_input_tokens": 4,
                     "reasoning_output_tokens": 3,
                 },
+                response_status="completed",
+                output_token_limit=20,
             )
 
             metrics.record_operation(
@@ -66,6 +68,13 @@ class ExecutionMetricsTests(unittest.TestCase):
             self.assertEqual(operation["total_tokens"], 30)
             self.assertEqual(operation["cached_input_tokens"], 4)
             self.assertEqual(operation["reasoning_output_tokens"], 3)
+            self.assertEqual(
+                operation["response_statuses"],
+                {"completed": 1},
+            )
+            self.assertEqual(operation["incomplete_reasons"], {})
+            self.assertEqual(operation["max_output_tokens_observed"], 20)
+            self.assertEqual(operation["output_token_limit_hits"], 1)
             self.assertEqual(
                 operation["error_types"],
                 {"TimeoutError": 1},

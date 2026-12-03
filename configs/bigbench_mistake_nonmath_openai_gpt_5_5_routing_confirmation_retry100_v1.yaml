@@ -1,0 +1,37 @@
+# PRE-UNBLINDING OUTPUT-BUDGET RETRY.
+# The first 3,200-token run is preserved. This run retries all and only the 100
+# word-sorting records that ended incomplete, with prompt/model/effort unchanged.
+
+run_name: "bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation_retry100_v1"
+dataset_path: "data/prepared/bigbench_mistake/routing_confirmation_v1/routing_confirmation_gpt_5_5_retry100_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "bigbench_mistake"
+
+experiment:
+  protocol_id: "bigbench_mistake_cross_tier_routing_confirmation_v1"
+  role: "pre_unblinding_output_budget_retry"
+  parent_run: "bigbench_mistake_nonmath_openai_gpt_5_5_routing_confirmation300_regeneration_v1"
+  source_records: 100
+  selection: "all and only first-pass responses incomplete at max_output_tokens=3200"
+  gold_blinded: true
+  primary_outputs_preserved: true
+
+model:
+  provider: "openai"
+  name: "gpt-5.5-2026-04-23"
+  prompt_id: "bigbench_mistake_full_regeneration_v1"
+  reasoning_effort: "medium"
+  max_output_tokens: 6400
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  generation_chunk_size: 20
+  metrics_flush_interval_events: 10
+  request_timeout_seconds: 360.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+

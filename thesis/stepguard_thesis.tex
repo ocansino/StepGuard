@@ -1,0 +1,234 @@
+\documentclass[12pt,letterpaper,oneside]{report}
+
+% -----------------------------------------------------------------------------
+% Thesis metadata. Replace only the bracketed administrative placeholders.
+% -----------------------------------------------------------------------------
+\newcommand{\ThesisTitle}{StepGuard: Process-Level Error Detection and Regression-Aware Repair of LLM Reasoning}
+\newcommand{\ThesisAuthor}{Oscar Cansino}
+\newcommand{\ThesisDegree}{Master of Science}
+\newcommand{\ThesisProgram}{Computer Science}
+\newcommand{\ThesisUniversity}{California State University, Northridge}
+\newcommand{\ThesisDate}{December 2026}
+\newcommand{\CommitteeChair}{[Committee Chair]}
+\newcommand{\CommitteeMemberA}{[Committee Member]}
+\newcommand{\CommitteeMemberB}{[Committee Member]}
+
+% -----------------------------------------------------------------------------
+% Page, type, paragraph, and heading format
+% -----------------------------------------------------------------------------
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tocloft}
+
+\setlength{\parindent}{0.5in}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{3em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\brokenpenalty=10000
+
+\titleformat{\chapter}[block]
+  {\normalfont\bfseries\centering}
+  {CHAPTER \thechapter:}
+  {0.5em}
+  {\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{2\baselineskip}
+
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\bfseries\centering}
+  {}
+  {0pt}
+  {\MakeUppercase}
+\titlespacing*{name=\chapter,numberless}{0pt}{0pt}{2\baselineskip}
+
+\titleformat{\section}
+  {\normalfont\bfseries}
+  {\thesection}
+  {0.75em}
+  {}
+\titleformat{\subsection}
+  {\normalfont\bfseries\itshape}
+  {\thesubsection}
+  {0.75em}
+  {}
+
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+% -----------------------------------------------------------------------------
+% Mathematics, tables, figures, lists, and citations used by the paper text
+% -----------------------------------------------------------------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{xurl}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usepackage{pgfplots}
+
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\definecolor{stagegray}{HTML}{F2F3F5}
+\definecolor{stagegreen}{HTML}{E3F2E8}
+\definecolor{stageorange}{HTML}{FCE8D5}
+\definecolor{stageblue}{HTML}{DCEAF7}
+\definecolor{frontierblue}{HTML}{0072B2}
+\definecolor{frontierorange}{HTML}{E69F00}
+\definecolor{frontiergreen}{HTML}{009E73}
+\definecolor{frontiergray}{HTML}{666666}
+
+\captionsetup{
+  font={small,singlespacing},
+  justification=centering,
+  labelsep=colon,
+  skip=8pt
+}
+\captionsetup[table]{position=top}
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+\setlength{\cftbeforechapskip}{0pt}
+\renewcommand{\bibname}{References}
+
+% The ACM source uses this accessibility command inside figures. It has no
+% printed effect in the thesis version.
+\providecommand{\Description}[1]{}
+
+\begin{document}
+\doublespacing
+\justifying
+
+% -----------------------------------------------------------------------------
+% Preliminary pages: lower-case Roman numerals; title page counted but hidden
+% -----------------------------------------------------------------------------
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\MakeUppercase{\ThesisUniversity}\par
+\vspace*{1.25in}
+\ThesisTitle\par
+\vfill
+A thesis submitted in partial fulfillment of the requirements\par
+for the degree of \ThesisDegree\ in \ThesisProgram\par
+\vspace{0.5in}
+By\par
+\ThesisAuthor\par
+\vspace{0.5in}
+\ThesisDate\par
+\end{titlepage}
+
+\setcounter{page}{2}
+\clearpage
+\thispagestyle{plain}
+\begin{center}
+The thesis of \ThesisAuthor\ is approved:
+\end{center}
+\vspace{1.25in}
+
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeChair, Committee Chair
+
+\vspace{0.75in}
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeMemberA
+
+\vspace{0.75in}
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeMemberB
+
+\clearpage
+\chapter*{Table of Contents}
+\makeatletter
+\@starttoc{toc}
+\makeatother
+
+\clearpage
+\chapter*{List of Tables}
+\addcontentsline{toc}{chapter}{List of Tables}
+\makeatletter
+\@starttoc{lot}
+\makeatother
+
+\clearpage
+\chapter*{List of Figures}
+\addcontentsline{toc}{chapter}{List of Figures}
+\makeatletter
+\@starttoc{lof}
+\makeatother
+
+\clearpage
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\vspace{-2\baselineskip}
+\begin{singlespace}
+\begin{center}
+\ThesisTitle\par
+\ThesisAuthor\par
+\ThesisDegree, \ThesisProgram
+\end{center}
+\end{singlespace}
+\vspace{0.5\baselineskip}
+\begingroup
+\setstretch{1.40}
+\input{stepguard_abstract}
+
+\vspace{\baselineskip}
+\noindent\textit{Keywords:} large language models, trustworthy AI, process supervision,
+selective model escalation, reasoning verification, regression-aware
+inference
+\endgroup
+
+% -----------------------------------------------------------------------------
+% Main text: Arabic pagination begins with Chapter 1
+% -----------------------------------------------------------------------------
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{stepguard_body}
+
+\begingroup
+\singlespacing
+\setlength{\bibsep}{\baselineskip}
+\IfFileExists{references.bib}{%
+  \clearpage
+  \phantomsection
+  \addcontentsline{toc}{chapter}{References}
+  \bibliographystyle{plainnat}
+  \bibliography{references}
+}{%
+  \PackageWarningNoLine{StepGuardThesis}{The bibliography file references.bib is missing}
+}
+\endgroup
+
+\end{document}

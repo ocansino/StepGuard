@@ -1,0 +1,79 @@
+analysis_name: "processbench_math_numeric_gpt_5_5_cost_accuracy_frontier_v2"
+output_dir: "data/runs/processbench_math_numeric_gpt_5_5_cost_accuracy_frontier_v2"
+study_role: "post_hoc_exploratory_cost_accuracy_frontier_with_measured_output_cap_sensitivity"
+
+base_analysis_config: "configs/processbench_math_numeric_confirmatory_400_unconditional_regeneration_analysis_v1.yaml"
+
+source_inputs:
+  path: "data/prepared/processbench/math_numeric_confirmatory_v1/math_numeric_confirmatory_400_inputs.jsonl"
+  sha256: "3029c5ebc2ad23caff7a27d95be771222980fd76ac2d5f8b396cda0ce34f3112"
+
+gpt_5_5_generation:
+  path: "data/runs/processbench_math_numeric_openai_gpt_5_5_400_regeneration_v1/generated.jsonl"
+  sha256: "6453936f39d03320fb941a0d1c891dd80d1aea7169f98979783a7dc57ef7aa49"
+  metrics_path: "data/runs/processbench_math_numeric_openai_gpt_5_5_400_regeneration_v1/metrics.generate_traces.json"
+  metrics_sha256: "e789348bea65f792a2c871f7dcb1fcf1b71f558214de793f061ed0ae5593c4e7"
+  model: "gpt-5.5-2026-04-23"
+  prompt_id: "cot_steps_v1"
+  max_output_tokens: 1600
+
+measured_output_budget_retry:
+  path: "data/runs/processbench_math_numeric_openai_gpt_5_5_output_cap_retry3_v1/generated.jsonl"
+  sha256: "89afc0e74a58b0af27db04c4643aa64cc4a4c230e6511df8208f0a5bb5c284c8"
+  metrics_path: "data/runs/processbench_math_numeric_openai_gpt_5_5_output_cap_retry3_v1/metrics.generate_traces.json"
+  metrics_sha256: "88a2ac4c7ec54b2b33bb6816ab636a428d9a3554dc9a3dc6cc3bf883000e1ad2"
+
+detector:
+  metrics_path: "data/runs/processbench_math_numeric_openai_400_confirmatory_detector_transfer_v1/metrics.processbench_score.json"
+  metrics_sha256: "938ab55c4d79ed6ec09e4487c5a4918c2c510a0882ca4f1682f899f7e17f0e3e"
+  model: "gpt-5.4-mini-2026-03-17"
+  local_nli: "FacebookAI/roberta-large-mnli"
+
+expected:
+  records: 400
+  frozen_primary_routes: 215
+
+correctness_audit:
+  regenerated_correct_overrides:
+    "processbench:math:math-209":
+      value: true
+      reason: "manual audit against the pinned MATH solution; comma-separated answer 2,6 was collapsed to 26 during preparation"
+
+modes:
+  budget_mode:
+    label: "Budget"
+    selector: "verifier_threshold"
+    threshold: 0.05
+    status: "frozen_primary_policy"
+  balanced_mode:
+    label: "Balanced"
+    selector: "verifier_threshold"
+    threshold: 0.01
+    status: "post_hoc_exploratory"
+  performance_mode:
+    label: "Performance"
+    selector: "risk_nli_ranked_budget"
+    budget: 335
+    status: "post_hoc_exploratory"
+
+ranked_frontier_budgets: [215, 227, 260, 294, 320, 334, 335, 344, 360, 380, 400]
+
+output_budget_sensitivity:
+  retry_max_output_tokens: 3200
+  expected_incomplete_ids:
+    - "processbench:math:math-138"
+    - "processbench:math:math-40"
+    - "processbench:math:math-148"
+  prepared_inputs_path: "data/prepared/processbench/math_numeric_gpt_5_5_output_cap_retry_v1/math_numeric_gpt_5_5_output_cap_retry_3_inputs.jsonl"
+  manifest_path: "data/prepared/processbench/math_numeric_gpt_5_5_output_cap_retry_v1/math_numeric_gpt_5_5_output_cap_retry_3_manifest.json"
+
+pricing:
+  verified_at: "2026-10-17"
+  source: "official OpenAI model documentation"
+  gpt_5_4_mini:
+    input_usd_per_million: 0.75
+    output_usd_per_million: 4.50
+  gpt_5_5:
+    input_usd_per_million: 5.00
+    output_usd_per_million: 30.00
+

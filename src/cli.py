@@ -600,6 +600,7 @@ def generate_traces(
     model_cfg = cfg.raw.get("model", {})
     provider = model_cfg.get("provider", "openai")
     model_name = model_cfg.get("name", "gpt-5.4-mini")
+    reasoning_effort = model_cfg.get("reasoning_effort")
     temperature = float(model_cfg.get("temperature", 0.2))
     max_output_tokens = int(model_cfg.get("max_output_tokens", 800))
 
@@ -699,10 +700,16 @@ def generate_traces(
             return client
 
         if provider == "openai":
+            reasoning_options = {}
+            if reasoning_effort is not None:
+                reasoning_options["reasoning_effort"] = str(
+                    reasoning_effort
+                )
             client = OpenAIClientWrapper(
                 model=model_name,
                 metrics=metrics,
                 rate_limiter=provider_rate_limiter,
+                **reasoning_options,
                 **request_execution_options,
             )
         elif provider == "mistral":
@@ -1087,6 +1094,30 @@ def build_candidate_pool(
 
     execution_cfg = cfg.raw.get("execution", {}) or {}
 
+    verifier_cfg = cfg.raw.get("verifier", {}) or {}
+    if not isinstance(verifier_cfg, dict):
+        raise ValueError("verifier configuration must be a mapping")
+    verifier_prompt_contract = str(
+        verifier_cfg.get("prompt_contract", "standard_v1")
+    )
+    verifier_max_output_tokens = int(
+        verifier_cfg.get("max_output_tokens", 1200)
+    )
+    if verifier_max_output_tokens < 1:
+        raise ValueError("verifier.max_output_tokens must be positive")
+    if (
+        verifier_prompt_contract
+        == "bigbench_task_guided_probability_array_v2"
+        and (
+            provider != "openai"
+            or cfg.raw.get("task_profile") != "bigbench_mistake"
+        )
+    ):
+        raise ValueError(
+            "The task-guided verifier requires the OpenAI provider and "
+            "bigbench_mistake task profile"
+        )
+
 
     max_concurrency = int(
         execution_cfg.get("max_concurrency", 1)
@@ -1175,10 +1206,19 @@ def build_candidate_pool(
             return client
 
         if provider == "openai":
+            verifier_options = {}
+            if (
+                role == "judge"
+                and verifier_prompt_contract != "standard_v1"
+            ):
+                verifier_options["verifier_prompt_contract"] = (
+                    verifier_prompt_contract
+                )
             client = OpenAIClientWrapper(
                 model=model_name,
                 metrics=metrics,
                 rate_limiter=provider_rate_limiter,
+                **verifier_options,
                 **request_execution_options,
             )
         elif provider == "mistral":
@@ -1209,6 +1249,7 @@ def build_candidate_pool(
                 question=request["question"],
                 steps=request["steps"],
                 task=request["task"],
+                max_output_tokens=verifier_max_output_tokens,
             )
         except Exception:
             # Preserve the existing fallback of p_wrong=0.5.

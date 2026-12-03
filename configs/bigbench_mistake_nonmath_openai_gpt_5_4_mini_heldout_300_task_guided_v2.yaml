@@ -1,0 +1,48 @@
+# BLINDED TASK-GUIDED NON-MATH VERIFIER COMPARISON.
+# Run and hash these predictions before opening or joining the held-out labels.
+
+run_name: "bigbench_mistake_nonmath_openai_gpt_5_4_mini_heldout300_task_guided_v2"
+dataset_path: "data/prepared/bigbench_mistake/protocol_v1/heldout_300_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "bigbench_mistake"
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "bigbench_mistake_task_guided_step_verification_v2"
+  temperature: 0.0
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 1
+  processbench_chunk_size: 5
+  nli_batch_size: 32
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  risk_formula: "verifier_only"
+
+processbench:
+  protocol_version: 1
+  benchmark_name: "BIG-Bench Mistake"
+  protocol_manifest_path: "data/prepared/bigbench_mistake/protocol_v1/protocol_manifest.json"
+  protocol_manifest_sha256: "955964d19173d6a0eeb36cddd5a272e7358121c3503783ce4aef72fb8056fa86"
+  dataset_sha256: "270dbfeeffbf5067000a61ee74efed1bcc970b543c70c8f2bb9f6f736c29f2cc"
+  labels_sha256: "53e446a64c1515ebcdf6983d9f6db48849bae272e217a0225e24e774ecb46bb2"
+  detector_selection_source: "bigbench_mistake_development_100_task_guided_v2"
+  split: "heldout_300"
+  revision: "9b010ce17150b79411dc31659779d7524c03f436"
+  expected_records: 300
+  verifier_prompt_contract: "bigbench_task_guided_probability_array_v2"
+  verifier_max_output_tokens: 400
+  strict_provider_errors: true
+  blinded: true
+  purpose: "secondary_blinded_task_guided_prompt_comparison"
+

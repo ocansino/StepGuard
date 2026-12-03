@@ -16,7 +16,10 @@ from openai import (
     RateLimitError,
 )
 
-from ..task_profiles import get_task_profile
+from ..task_profiles import (
+    build_bigbench_task_guided_verifier_prompt,
+    get_task_profile,
+)
 from ..execution_metrics import ExecutionMetrics
 from ..rate_limiter import RequestRateLimiter
 
@@ -63,6 +66,30 @@ def _extract_openai_usage(response: Any) -> Dict[str, int]:
         for key, value in candidates.items()
         if isinstance(value, (int, float))
     }
+
+
+def _extract_openai_response_metadata(
+    response: Any,
+) -> Tuple[Optional[str], Optional[str]]:
+    raw_status = _read_value(response, "status")
+    incomplete_details = _read_value(
+        response,
+        "incomplete_details",
+    )
+    raw_reason = _read_value(incomplete_details, "reason")
+
+    status = (
+        str(raw_status).strip()
+        if raw_status is not None
+        else None
+    )
+    incomplete_reason = (
+        str(raw_reason).strip()
+        if raw_reason is not None
+        else None
+    )
+
+    return status or None, incomplete_reason or None
 
 def _is_retryable_openai_error(error: Exception) -> bool:
     if isinstance(
@@ -127,6 +154,8 @@ def _extract_retry_after_seconds(
 @dataclass
 class OpenAIClientWrapper:
     model: str = "gpt-5.4-mini"
+    verifier_prompt_contract: str = "standard_v1"
+    reasoning_effort: Optional[str] = None
     metrics: Optional[ExecutionMetrics] = None
     request_timeout_seconds: float = 120.0
     max_retries: int = 2
@@ -135,6 +164,28 @@ class OpenAIClientWrapper:
     rate_limiter: Optional[RequestRateLimiter] = None
 
     def __post_init__(self) -> None:
+        if self.reasoning_effort not in {
+            None,
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+        }:
+            raise ValueError(
+                "Unsupported OpenAI reasoning effort: "
+                f"{self.reasoning_effort!r}"
+            )
+        if self.verifier_prompt_contract not in {
+            "standard_v1",
+            "bigbench_task_guided_probability_array_v2",
+        }:
+            raise ValueError(
+                "Unsupported OpenAI verifier prompt contract: "
+                f"{self.verifier_prompt_contract!r}"
+            )
         if self.request_timeout_seconds <= 0:
             raise ValueError(
                 "request_timeout_seconds must be greater than zero"
@@ -172,6 +223,17 @@ class OpenAIClientWrapper:
         operation: str,
         **request: Any,
     ) -> Any:
+        if self.reasoning_effort is not None:
+            request["reasoning"] = {
+                "effort": self.reasoning_effort,
+            }
+
+            # Current OpenAI reasoning models accept sampling controls only
+            # when reasoning is disabled. Preserve historical requests unless
+            # the experiment explicitly configures a reasoning effort.
+            if self.reasoning_effort != "none":
+                request.pop("temperature", None)
+
         total_attempts = self.max_retries + 1
 
         for attempt_index in range(total_attempts):
@@ -236,6 +298,14 @@ class OpenAIClientWrapper:
                 continue
 
             if self.metrics is not None:
+                usage = _extract_openai_usage(response)
+                response_status, incomplete_reason = (
+                    _extract_openai_response_metadata(response)
+                )
+                configured_output_limit = request.get(
+                    "max_output_tokens"
+                )
+
                 self.metrics.record_operation(
                     provider="openai",
                     operation=operation,
@@ -243,8 +313,19 @@ class OpenAIClientWrapper:
                         perf_counter() - started
                     ),
                     success=True,
-                    usage=_extract_openai_usage(response),
+                    usage=usage,
                     logical_call=(attempt_index == 0),
+                    response_status=response_status,
+                    incomplete_reason=incomplete_reason,
+                    output_token_limit=(
+                        configured_output_limit
+                        if isinstance(configured_output_limit, int)
+                        and not isinstance(
+                            configured_output_limit,
+                            bool,
+                        )
+                        else None
+                    ),
                 )
 
             return response
@@ -313,8 +394,15 @@ class OpenAIClientWrapper:
         """
         Returns: [{"step_index": int, "verdict": "...", "p_wrong": float}, ...]
         """
-        profile = get_task_profile(task)
-        prompt = profile.build_verifier_prompt(question, steps, provider="openai")
+        if self.verifier_prompt_contract == "bigbench_task_guided_probability_array_v2":
+            if task != "bigbench_mistake":
+                raise ValueError(
+                    "Task-guided verifier supports only bigbench_mistake"
+                )
+            prompt = build_bigbench_task_guided_verifier_prompt(question, steps)
+        else:
+            profile = get_task_profile(task)
+            prompt = profile.build_verifier_prompt(question, steps, provider="openai")
 
         resp = self._create_response(
             "step_verification",
@@ -333,6 +421,39 @@ class OpenAIClientWrapper:
             text = text[start:end + 1]
 
         obj = json.loads(text)
+        if self.verifier_prompt_contract == "bigbench_task_guided_probability_array_v2":
+            probabilities = obj.get("p_wrong")
+            if not isinstance(probabilities, list):
+                raise ValueError(
+                    "Task-guided verifier returned invalid JSON: "
+                    "'p_wrong' is not a list"
+                )
+            if len(probabilities) != len(steps):
+                raise ValueError(
+                    "Task-guided verifier returned "
+                    f"{len(probabilities)} probabilities for {len(steps)} steps"
+                )
+            results = []
+            for index, probability in enumerate(probabilities):
+                if (
+                    not isinstance(probability, (int, float))
+                    or isinstance(probability, bool)
+                    or not 0.0 <= float(probability) <= 1.0
+                ):
+                    raise ValueError(
+                        "Task-guided verifier probability must be numeric in [0,1]: "
+                        f"index={index}, value={probability!r}"
+                    )
+                numeric = float(probability)
+                results.append(
+                    {
+                        "step_index": index,
+                        "verdict": "invalid" if numeric >= 0.5 else "valid",
+                        "p_wrong": numeric,
+                    }
+                )
+            return results
+
         results = obj.get("results", [])
         if not isinstance(results, list):
             raise ValueError("Judge returned invalid JSON: 'results' is not a list")

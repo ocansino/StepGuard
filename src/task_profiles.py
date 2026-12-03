@@ -7,6 +7,11 @@ from typing import Callable, Dict, List, Optional
 
 _NUM_RE = re.compile(r"[-+]?\d*\.?\d+")
 _FINAL_ANSWER_PREFIX_RE = re.compile(r"^final\s+answer\s*:\s*", flags=re.IGNORECASE)
+_THE_ANSWER_IS_PREFIX_RE = re.compile(
+    r"^the\s+answer\s+is\s*",
+    flags=re.IGNORECASE,
+)
+_MULTIPLE_CHOICE_RE = re.compile(r"^\(?([a-z])\)?[.]?$", flags=re.IGNORECASE)
 
 
 def normalize_math_answer(text: Optional[str]) -> Optional[str]:
@@ -47,6 +52,51 @@ def normalize_strategyqa_answer(text: Optional[str]) -> Optional[str]:
     if value in {"no", "false"}:
         return "no"
     return None
+
+
+def normalize_bigbench_mistake_answer(text: Optional[str]) -> Optional[str]:
+    """Normalize multiple-choice letters or exact-match symbolic/text answers."""
+    if text is None:
+        return None
+
+    value = _FINAL_ANSWER_PREFIX_RE.sub("", str(text).strip())
+    value = _THE_ANSWER_IS_PREFIX_RE.sub("", value)
+    value = " ".join(value.split()).strip(" \t\r\n`*_\"'")
+    if not value:
+        return None
+
+    choice = _MULTIPLE_CHOICE_RE.fullmatch(value)
+    if choice:
+        return choice.group(1).upper()
+    return value.casefold()
+
+
+def build_bigbench_task_guided_verifier_prompt(
+    question: str,
+    steps: List[str],
+) -> str:
+    """Build the frozen compact verifier used by the non-math transfer study."""
+    steps_block = "\n".join(
+        f"[{index}] {step}" for index, step in enumerate(steps)
+    )
+    return f"""Verify this fixed reasoning trace for a self-contained logical or symbolic problem.
+
+First solve or check the problem independently. Then inspect every supplied step rather than accepting a fluent statement at face value.
+
+Use the following checks when they apply:
+- For swaps or state tracking, recompute the complete mapping after every operation and compare every entity with the stated mapping.
+- For word sorting or ordering, compare the relevant letters or ordering keys explicitly and verify the entire stated order.
+- For logical deduction, reapply all constraints and confirm that each conclusion is forced or permitted.
+- Give special attention to the first step where the trace diverges from a correctly recomputed state. Do not split, merge, or invent steps.
+
+Return JSON only in exactly this form: {{"p_wrong":[0.0,...]}}
+The array must contain exactly {len(steps)} numbers, corresponding to step IDs 0 through {len(steps) - 1} in order. Each number is the probability in [0,1] that the corresponding supplied step is wrong. Use 0 only when the step has actually been checked. Do not add keys, prose, markdown, or a separate final-answer judgment.
+
+PROBLEM:
+{question.strip()}
+
+FIXED STEPS:
+{steps_block}"""
 
 
 @dataclass(frozen=True)
@@ -99,6 +149,27 @@ Rules:
 - The final line MUST start with exactly: "Final answer: "
 """
             return instructions + "\n\nProblem:\n" + question.strip()
+
+        if self.name == "bigbench_mistake":
+            return f"""You are solving a self-contained logical or symbolic reasoning problem.
+
+Use concise numbered reasoning steps based only on the information in the problem.
+
+Output MUST follow this exact format:
+
+Step 1: ...
+Step 2: ...
+...
+Final answer: <answer>
+
+Rules:
+- One numbered reasoning step per line.
+- Preserve the answer format requested by the problem.
+- Do not add commentary outside the steps.
+- The final line MUST start with exactly: "Final answer: "
+
+PROBLEM:
+{question.strip()}"""
 
         return f"""You are answering a closed-book yes/no reasoning question.
 
@@ -164,6 +235,20 @@ Rules:
 - p_wrong is in [0,1] and represents probability the step is wrong.
 - Do not add extra keys.
 """
+        elif self.name == "bigbench_mistake":
+            instructions = """You are a strict step-by-step verifier for a self-contained logical or symbolic reasoning problem.
+
+Evaluate every supplied step using only the problem, earlier steps, and basic logic. Check constraint tracking, ordering, state changes, symbolic operations, and whether each conclusion follows from prior information.
+
+Return JSON ONLY in this schema (minified, one line):
+{"results":[{"step_index":0,"verdict":"valid|invalid|uncertain","p_wrong":0.0}, ...]}
+
+Rules:
+- p_wrong is in [0,1] and estimates the probability that the step is wrong.
+- Treat the supplied steps as fixed units; do not split or merge them.
+- Evaluate every supplied step exactly once.
+- Do not add extra keys.
+"""
         else:
             instructions = """You are a strict step-by-step verifier for a closed-book yes/no reasoning question.
 
@@ -217,6 +302,30 @@ Rules:
     {prefix_block}
     """
 
+        if self.name == "bigbench_mistake":
+            return f"""You are repairing the suffix of a self-contained logical or symbolic reasoning trace.
+
+You are given the PROBLEM and a RETAINED LOW-RISK PREFIX that must not be changed. Continue the reasoning beginning at Step {next_step_number} and finish the answer.
+
+Output MUST follow this exact format:
+Step {next_step_number}: ...
+Step {next_step_number + 1}: ...
+...
+Final answer: <answer>
+
+Rules:
+- Do not repeat or modify the retained prefix.
+- Use only information supplied in the problem and prefix.
+- Preserve the answer format requested by the problem.
+- Keep the reasoning concise and logically consistent.
+- The final line MUST start with exactly: "Final answer: "
+
+PROBLEM:
+{question.strip()}
+
+RETAINED LOW-RISK PREFIX (do not change):
+{prefix_block}"""
+
         return f"""You are repairing the suffix of a closed-book yes/no reasoning trace.
 
 You are given the QUESTION and a RETAINED LOW-RISK PREFIX that must not be changed. Continue the reasoning beginning at Step {next_step_number} and finish the answer.
@@ -256,6 +365,16 @@ RETAINED LOW-RISK PREFIX (do not change):
                 "Your job is to estimate whether accepting the repaired solution would risk "
                 "making the answer worse. The repaired solution does not need to be better than "
                 "the original; it only needs to be similarly supported and low-risk."
+            )
+        elif self.name == "bigbench_mistake":
+            problem_description = (
+                "the same self-contained logical or symbolic reasoning problem"
+            )
+            comparison_guidance = (
+                "Estimate whether accepting the repaired solution would make the answer "
+                "less defensible. Check constraint tracking, ordering, state changes, "
+                "symbolic operations, answer-format compliance, and the risk that the "
+                "repair made the answer worse."
             )
         else:
             problem_description = "the same closed-book yes/no reasoning question"
@@ -307,6 +426,10 @@ REPAIRED ANSWER:
 
 _PROFILES: Dict[str, TaskProfile] = {
     "math": TaskProfile(name="math", answer_normalizer=normalize_math_answer),
+    "bigbench_mistake": TaskProfile(
+        name="bigbench_mistake",
+        answer_normalizer=normalize_bigbench_mistake_answer,
+    ),
     "strategyqa": TaskProfile(
         name="strategyqa",
         answer_normalizer=normalize_strategyqa_answer,

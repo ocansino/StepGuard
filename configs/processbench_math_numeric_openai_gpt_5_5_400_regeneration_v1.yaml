@@ -1,0 +1,48 @@
+# GOLD-BLIND GPT-5.5 REGENERATION POOL FOR THE FROZEN 400-RECORD COHORT.
+# Generate exactly one GPT-5.5 solution per question. The resulting frozen pool
+# supports an offline comparison of unconditional GPT-5.5 regeneration against
+# selective routing by the already-frozen StepGuard detector. Do not tune the
+# detector, prompt, reasoning effort, or output budget from these outcomes.
+
+run_name: "processbench_math_numeric_openai_gpt_5_5_400_regeneration_v1"
+dataset_path: "data/prepared/processbench/math_numeric_confirmatory_v1/math_numeric_confirmatory_400_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_gpt_5_5_selective_escalation_v1"
+  role: "frontier_unconditional_regeneration_candidate_pool"
+  cohort_role: "primary_confirmatory"
+  source_records: 400
+  candidates_per_record: 1
+  gold_blinded: true
+  source_inputs_sha256: "3029c5ebc2ad23caff7a27d95be771222980fd76ac2d5f8b396cda0ce34f3112"
+  frozen_detector_run: "processbench_math_numeric_openai_400_confirmatory_detector_transfer_v1"
+  frozen_detector_formula: "verifier_only"
+  frozen_detector_threshold: 0.05
+  expected_selective_routes: 215
+  protocol_frozen_before_generation: true
+  purpose: "compare unconditional GPT-5.5 regeneration with frozen-detector selective GPT-5.5 routing and the existing GPT-5.4-mini controls"
+
+model:
+  provider: "openai"
+  name: "gpt-5.5-2026-04-23"
+  prompt_id: "cot_steps_v1"
+  reasoning_effort: "medium"
+  # Temperature is intentionally omitted because reasoning is enabled.
+  max_output_tokens: 1600
+
+candidate_generation:
+  mode: "full_regeneration"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  generation_chunk_size: 25
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 180.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8

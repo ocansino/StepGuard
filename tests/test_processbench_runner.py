@@ -4,11 +4,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.processbench_runner import (
+    BIGBENCH_TASK_GUIDED_VERIFIER_PROMPT_CONTRACT,
     COMPACT_VERIFIER_PROMPT_CONTRACT,
     PREDICTION_SCHEMA_VERSION,
     VerifierJudgmentValidationError,
     aggregate_execution_metric_snapshots,
     archive_execution_metrics_for_resume,
+    build_bigbench_task_guided_verifier_prompt,
     build_compact_verifier_prompt,
     evaluate_blind_predictions,
     make_prediction_record,
@@ -118,6 +120,18 @@ def fixed_score(record, earliest):
 
 
 class ProcessBenchRunnerTests(unittest.TestCase):
+    def test_bigbench_task_guided_prompt_freezes_step_ids_and_checks(self):
+        prompt = build_bigbench_task_guided_verifier_prompt(
+            "Alice and Bob swap objects.",
+            ["Alice has blue.", "Bob has red."],
+        )
+        self.assertIn("exactly 2 numbers", prompt)
+        self.assertIn("step IDs 0 through 1", prompt)
+        self.assertIn("recompute the complete mapping", prompt)
+        self.assertIn("compare the relevant letters", prompt)
+        self.assertIn("[0] Alice has blue.", prompt)
+        self.assertIn("[1] Bob has red.", prompt)
+
     def test_compact_verifier_prompt_and_parser_preserve_step_order(self):
         prompt = build_compact_verifier_prompt(
             "Compute 1+1.", ["Add one and one.", "The answer is two."]
@@ -477,6 +491,23 @@ class ProcessBenchRunnerTests(unittest.TestCase):
             1.0,
         )
 
+    def test_injected_runner_passes_nonmath_task_profile_to_verifier(self):
+        record = prepared_record("bbm-1", 1)
+        judge = FakeJudgeClient([[0.01, 0.9]])
+        nli = FakeNLI([0.0, 0.0])
+        scorer = make_stepguard_score_batch(
+            judge_client=judge,
+            nli=nli,
+            tau=0.05,
+            scoring_cfg={"risk_formula": "verifier_only"},
+            task_profile="bigbench_mistake",
+        )
+
+        score = scorer([record])[0]
+
+        self.assertEqual(judge.calls[0][2], "bigbench_mistake")
+        self.assertEqual(score["earliest_bad_step"], 1)
+
     def test_failed_chunk_preserves_prior_chunks_and_can_resume(self):
         records = [
             prepared_record("pb-1", -1),
@@ -674,6 +705,10 @@ class ProcessBenchRunnerTests(unittest.TestCase):
                     "successes": 6,
                     "failures": 0,
                     "total_tokens": 100,
+                    "max_output_tokens_observed": 80,
+                    "output_token_limit_hits": 1,
+                    "response_statuses": {"completed": 5, "incomplete": 1},
+                    "incomplete_reasons": {"max_output_tokens": 1},
                     "error_types": {},
                 }
             },
@@ -705,6 +740,10 @@ class ProcessBenchRunnerTests(unittest.TestCase):
                     "successes": 5,
                     "failures": 0,
                     "total_tokens": 80,
+                    "max_output_tokens_observed": 70,
+                    "output_token_limit_hits": 0,
+                    "response_statuses": {"completed": 5},
+                    "incomplete_reasons": {},
                     "error_types": {},
                 }
             },
@@ -731,6 +770,16 @@ class ProcessBenchRunnerTests(unittest.TestCase):
         operation = aggregate["operations"]["openai.step_verification"]
         self.assertEqual(operation["logical_calls"], 11)
         self.assertEqual(operation["total_tokens"], 180)
+        self.assertEqual(operation["max_output_tokens_observed"], 80)
+        self.assertEqual(operation["output_token_limit_hits"], 1)
+        self.assertEqual(
+            operation["response_statuses"],
+            {"completed": 10, "incomplete": 1},
+        )
+        self.assertEqual(
+            operation["incomplete_reasons"],
+            {"max_output_tokens": 1},
+        )
         self.assertEqual(aggregate["stages"]["scoring"]["failures"], 1)
         self.assertEqual(aggregate["stage_events"][1]["session_index"], 2)
 

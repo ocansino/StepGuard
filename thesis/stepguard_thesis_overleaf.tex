@@ -1,0 +1,1898 @@
+\documentclass[12pt,letterpaper,oneside]{report}
+
+% -----------------------------------------------------------------------------
+% Thesis metadata. Replace only the bracketed administrative placeholders.
+% -----------------------------------------------------------------------------
+\newcommand{\ThesisTitle}{StepGuard: Process-Level Error Detection and Regression-Aware Repair of LLM Reasoning}
+\newcommand{\ThesisAuthor}{Oscar Cansino}
+\newcommand{\ThesisDegree}{Master of Science}
+\newcommand{\ThesisProgram}{Computer Science}
+\newcommand{\ThesisUniversity}{California State University, Northridge}
+\newcommand{\ThesisDate}{December 2026}
+\newcommand{\CommitteeChair}{Dr. Marjan Asadinia}
+\newcommand{\CommitteeMemberA}{Dr. Katya Mkrtchyan}
+\newcommand{\CommitteeMemberB}{Dr. Robert McIlhenny}
+
+% -----------------------------------------------------------------------------
+% Page, type, paragraph, and heading format
+% -----------------------------------------------------------------------------
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{ragged2e}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{tocloft}
+
+\setlength{\parindent}{0.5in}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{3em}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\brokenpenalty=10000
+
+\titleformat{\chapter}[block]
+  {\normalfont\bfseries\centering}
+  {CHAPTER \thechapter:}
+  {0.5em}
+  {\MakeUppercase}
+\titlespacing*{\chapter}{0pt}{0pt}{2\baselineskip}
+
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\bfseries\centering}
+  {}
+  {0pt}
+  {\MakeUppercase}
+\titlespacing*{name=\chapter,numberless}{0pt}{0pt}{2\baselineskip}
+
+\titleformat{\section}
+  {\normalfont\bfseries}
+  {\thesection}
+  {0.75em}
+  {}
+\titleformat{\subsection}
+  {\normalfont\bfseries\itshape}
+  {\thesubsection}
+  {0.75em}
+  {}
+
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+% -----------------------------------------------------------------------------
+% Mathematics, tables, figures, lists, and citations used by the paper text
+% -----------------------------------------------------------------------------
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{xurl}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usepackage{pgfplots}
+
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+\definecolor{stagegray}{HTML}{F2F3F5}
+\definecolor{stagegreen}{HTML}{E3F2E8}
+\definecolor{stageorange}{HTML}{FCE8D5}
+\definecolor{stageblue}{HTML}{DCEAF7}
+\definecolor{frontierblue}{HTML}{0072B2}
+\definecolor{frontierorange}{HTML}{E69F00}
+\definecolor{frontiergreen}{HTML}{009E73}
+\definecolor{frontiergray}{HTML}{666666}
+
+\captionsetup{
+  font={small,singlespacing},
+  justification=centering,
+  labelsep=colon,
+  skip=8pt
+}
+\captionsetup[table]{position=top}
+\renewcommand{\cftchapfont}{\normalfont}
+\renewcommand{\cftchappagefont}{\normalfont}
+\setlength{\cftbeforechapskip}{0pt}
+\renewcommand{\bibname}{References}
+
+% The ACM source uses this accessibility command inside figures. It has no
+% printed effect in the thesis version.
+\providecommand{\Description}[1]{}
+
+\begin{document}
+\doublespacing
+\justifying
+
+% -----------------------------------------------------------------------------
+% Preliminary pages: lower-case Roman numerals; title page counted but hidden
+% -----------------------------------------------------------------------------
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\MakeUppercase{\ThesisUniversity}\par
+\vspace*{1.25in}
+\ThesisTitle\par
+\vfill
+A thesis submitted in partial fulfillment of the requirements\par
+for the degree of \ThesisDegree\ in \ThesisProgram\par
+\vspace{0.5in}
+By\par
+\ThesisAuthor\par
+\vspace{0.5in}
+\ThesisDate\par
+\end{titlepage}
+
+\setcounter{page}{2}
+\clearpage
+\thispagestyle{plain}
+\begin{center}
+The thesis of \ThesisAuthor\ is approved:
+\end{center}
+\vspace{1.25in}
+
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeChair, Committee Chair
+
+\vspace{0.75in}
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeMemberA
+
+\vspace{0.75in}
+\noindent\rule{0.68\textwidth}{0.4pt}\hfill Date\par
+\noindent\CommitteeMemberB
+
+\clearpage
+\chapter*{Table of Contents}
+\makeatletter
+\@starttoc{toc}
+\makeatother
+
+\clearpage
+\chapter*{List of Tables}
+\addcontentsline{toc}{chapter}{List of Tables}
+\makeatletter
+\@starttoc{lot}
+\makeatother
+
+\clearpage
+\chapter*{List of Figures}
+\addcontentsline{toc}{chapter}{List of Figures}
+\makeatletter
+\@starttoc{lof}
+\makeatother
+
+\clearpage
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\vspace{-2\baselineskip}
+\begin{singlespace}
+\begin{center}
+\ThesisTitle\par
+\ThesisAuthor\par
+\ThesisDegree, \ThesisProgram
+\end{center}
+\end{singlespace}
+\vspace{0.5\baselineskip}
+\begingroup
+Using a stronger language model for every reasoning trace can improve accuracy, but it also spends expensive computation on inputs that may not require intervention and can also replace correct answers with harmful revisions. We present StepGuard, an inference-time selective-escalation framework that uses a lower-cost process verifier to identify high-risk traces, routes selected traces to a stronger model for regeneration, and can optionally apply an explicit acceptance policy before replacement. On 300 ProcessBench GSM8K traces, the selected detector achieves 0.673 ProcessBench F1, 95.6\% trace precision, and a 3.4\% false-positive rate.
+
+Our primary experiment uses 400 blinded ProcessBench MATH traces with a 56.0\% initial accuracy. StepGuard routes 215 traces and reaches 93.75\% accuracy, compared with 100\% under unconditional GPT-5.5 replacement, while reducing estimated cost by 33.5\%. An exploratory Performance policy reaches 98.25\% accuracy with an estimated 4.8\% cost reduction, showing a possible cost--accuracy frontier. In a separate same-budget control over frozen GPT-5.4-mini candidates, detector routing reaches 83.75\% accuracy versus 73.47\% expected under uniform random routing. The primary MATH and non-mathematical routing studies use direct replacement; regression-aware acceptance is evaluated separately.
+
+We transfer the Performance coverage to 200 non-mathematical logical-deduction and object-tracking examples. Under this transferred policy, StepGuard raises accuracy from 15\% to 87.5\% using 168 of 200 stronger-model calls, compared with 100\% under full replacement. It retains 85.3\% of the available corrections and produces no correct-to-wrong regressions.
+
+Regression control remains a bottleneck: an acceptance judge reduces regressions from 11 to 1 but also reduces corrections from 122 to 58. These results show that process-level risk can allocate a limited strong-model budget substantially better than non-selective routing, while exposing challenges such as proper calibration and acceptance selectivity.
+
+\vspace{\baselineskip}
+\noindent\textit{Keywords:} large language models, trustworthy AI, process supervision,
+selective model escalation, reasoning verification, regression-aware
+inference
+\endgroup
+
+% -----------------------------------------------------------------------------
+% Main text: Arabic pagination begins with Chapter 1
+% -----------------------------------------------------------------------------
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\chapter{Introduction}
+\label{sec:introduction}
+
+Large language models (LLMs) increasingly rely on multi-step reasoning to solve difficult problems. One direct way to improve
+an answer is to ask a stronger model to solve every input again. This can
+produce substantial accuracy gains, but it applies the same expensive
+computation to traces that are clearly faulty, potentially correct, or already reliable. It can also replace a correct answer with an incorrect revision. A resource conscious system should instead identify which traces are most likely to benefit from stronger-model computation and decide whether the resulting candidate is safe to use.
+
+Selective escalation requires more than estimating final answer confidence. A
+reasoning trace may contain an unsupported assumption, invalid transition, or
+inconsistent calculation even when its final answer appears plausible or is
+accidentally correct
+\cite{huang2025hallucination,lightman2023verify,zheng2025processbench}.
+Conversely, a valid step may introduce information that is not directly
+entailed by the immediately preceding text, causing an imperfect verifier to
+flag a sound trace. A lower detector-derived risk score also does not guarantee that a regenerated answer is better. Selective reasoning intervention therefore contains three distinct problems: detecting where a trace becomes unreliable, allocating stronger-model computation to traces likely to benefit more, and controlling regressions when a candidate replaces the original answer.
+
+We present StepGuard, a modular inference-time framework for process guided
+selective escalation. A lower-cost verifier assigns a risk score to each
+reasoning step and aggregates these scores into a routing decision. Traces
+below a configured threshold retain their original answers, while selected
+traces are sent to a higher-tier model for candidate generation. The candidate can then pass through a separately configured regression-aware acceptance policy before replacing the original trace. This separation allows detector quality, routing value, candidate quality, and acceptance behavior to be measured independently rather than conflating a reduction in model-estimated risk as evidence of correctness.
+
+StepGuard supports both localized suffix repair and complete trace
+regeneration. Suffix repair preserves the prefix preceding the earliest risky
+step and regenerates the remaining reasoning. Complete regeneration asks the
+candidate model to solve the problem from the beginning. Our controlled
+repair experiments find that complete regeneration produces stronger
+final answer results and is not inherently more expensive in tokens in the
+evaluated settings. These findings mean we use complete regeneration as the primary intervention in the selective-escalation experiments while retaining suffix repair as an evaluated alternative rather than assuming that localized repair is always preferable.
+
+We first establish whether the process-risk signal is suitable for routing.
+Detector settings are selected on 100 labeled ProcessBench GSM8K
+traces and evaluated once on 300 disjoint held-out traces
+\cite{zheng2025processbench}. The selected verifier-only detector achieves a ProcessBench F1 of 0.673, 95.6\% trace precision, and a 3.4\%
+false-positive rate. This ground truth evaluation motivates our reliance on downstream risk reduction as a proxy for detector validity and shows that the
+evaluated RoBERTa-NLI contribution primarily increases false positives at its
+tested weight.
+
+Our primary selective-escalation experiment uses a deterministic,
+gold answer blinded 400 record subset of ProcessBench MATH. The original
+Qwen2.5-Math-72B-Instruct traces are 56.0\% correct. A lower cost
+GPT-5.4-mini verifier scores every trace, and routed traces receive a frozen
+GPT-5.5 regeneration. Under the frozen \emph{Budget} policy, StepGuard routes
+215 of 400 traces and reaches 93.75\% accuracy. Unconditional GPT-5.5 regeneration reaches 100\%, while the Budget policy reduces estimated end-to-end cost by 33.5\%. A higher coverage \emph{Performance} policy routes 335 traces and reaches 98.25\% accuracy with an estimated 4.8\% cost reduction. These results point to a cost--accuracy frontier that is worth exploring further.
+
+These primary MATH results, together with the non-mathematical transfer study,
+use direct replacement after routing and therefore demonstrate selective
+escalation rather than the effectiveness of the optional acceptance guard.
+Regression-aware acceptance is evaluated separately on an earlier candidate
+pool that contains both corrections and regressions.
+
+A separate control isolates the value of routing from the value of the candidate model. Using one frozen GPT-5.4-mini regeneration per record, the detector routes 215 traces and reaches 83.75\% final accuracy. Uniformly random routing the same number of traces gives 73.47\% expected accuracy. The detector selects 151 of the 176 originally incorrect traces while routing only 64 of the 224 originally correct traces.
+Process-level risk therefore concentrates a fixed regeneration budget on
+examples with substantially greater opportunity for correction.
+
+We test efficacy beyond mathematics on a separately prepared BIG-Bench
+Mistake subset. The Performance coverage is transferred to 200 completed logical deduction and object tracking examples. Their original traces are 15.0\% correct. Selective GPT-5.5 escalation raises accuracy to 87.5\% using 168 of 200 strong-model calls, compared with 100\%
+under unconditional regeneration. It retains 85.3\% of the corrections
+available from full regeneration, produces no correct-to-wrong regressions,
+and reduces estimated cost by 5.1\%. Performance reaches 100\% on logical
+deduction but 75.0\% on object tracking, indicating that the routing behavior transfers while its calibration remains task-dependent.
+
+The experiments also identified possible reliability limitations as regression-aware acceptance remains conservative. On the frozen MATH
+candidate pool, a risk-based policy retains 122 corrections and 11
+regressions, whereas the evaluated acceptance judge retains 58 corrections
+and one regression. The judge removes most harmful replacements but also
+rejects more than half of the available corrections, making acceptance
+calibration a remaining bottleneck.
+
+The primary contributions of this work are:
+
+\begin{itemize}
+    \item We formulate process-guided selective escalation as four separately
+    measurable decisions: step-level verification of an existing trace,
+    strong-model routing, candidate generation, and optional regression-aware
+    acceptance. Unlike input-difficulty or answer-agreement routing, StepGuard
+    uses localized risk within the generated reasoning process to allocate a
+    fixed strong-model budget.
+
+    \item On 400 ProcessBench MATH traces, we establish a measured
+    cost--accuracy frontier. A frozen Budget policy reaches 93.75\% accuracy
+    with 33.5\% estimated savings relative to unconditional GPT-5.5
+    regeneration, while a Performance policy reaches 98.25\%
+    with 4.8\% estimated savings.
+
+    \item We show that process-risk routing substantially outperforms uniform
+    random routing under the same regeneration budget, isolating the value of
+    the detector from the value of the stronger generator.
+
+    \item We evaluate on 200 non-mathematical examples,
+    where selective escalation raises accuracy from 15.0\% to 87.5\%, retains
+    85.3\% of the corrections available from unconditional regeneration, and
+    introduces no correct-to-wrong regressions.
+
+    \item We provide ground truth detector validation and controlled
+    studies of output-budget sensitivity, regression-aware acceptance, repair
+    scope, homogeneous-model intervention, and cross-provider behavior. These
+    studies identify task dependent calibration and conservative acceptance as the main remaining limitations.
+\end{itemize}
+
+The remainder of this thesis is organized as follows. Chapter~2 reviews work
+on process supervision, reasoning correction, localized repair, model routing,
+and regression-aware inference. Chapter~3 presents the StepGuard framework and
+separates verification, routing, candidate generation, and acceptance.
+Chapter~4 describes the datasets, frozen protocols, baselines, output-budget
+handling, and evaluation methods. Chapter~5 reports the primary selective-
+escalation results and the supporting detector, transfer, acceptance, and
+repair-scope studies. Chapter~6 discusses limitations and deployment scope,
+and Chapter~7 concludes the thesis.
+
+\chapter{Related Work}
+\label{sec:related-work}
+
+\textbf{Process supervision and reasoning verification.}
+Process supervision evaluates intermediate reasoning rather than relying only on the final answer. Process reward models have improved mathematical
+reasoning by assigning step-level correctness signals
+\cite{lightman2023verify}. ProcessBench itself provides human annotated traces that identify the earliest erroneous step
+\cite{zheng2025processbench}. BIG-Bench Mistake extends process-error
+annotation to logical and algorithmic reasoning tasks outside conventional
+mathematics \cite{tyen2024errors}. StepGuard does not train a process reward
+model. It instead uses inference-time verification to score a generated trace and evaluates those scores against external process annotations. This allows direct measurement of trace precision, recall, false-positive behavior, and error localization before using the detector as a routing signal.
+
+\textbf{Self-correction and reasoning intervention.}
+Prior work has explored iterative refinement as a way to improve an LLM's
+initial response. Self-Refine uses model-generated feedback to revise an
+output, Reflexion incorporates verbal feedback across attempts, CRITIC grounds critiques through external tools, and Chain-of-Verification constructs verification questions before returning a revised response
+\cite{madaan2023selfrefine,shinn2023reflexion,gou2024critic,
+dhuliawala2024cov}. These methods demonstrate the potential value of
+intervention post generation, but intrinsic self-correction can leave
+reasoning accuracy unchanged or make it worse when the model lacks reliable
+external feedback \cite{huang2024selfcorrect}. Tyen et al.\ further separate
+mistake identification from correction and find that models are more
+successful at correcting errors when their locations are supplied
+\cite{tyen2024errors}. These findings inspire StepGuard's separation of
+process verification, candidate generation, and candidate acceptance.
+
+\textbf{Localized and complete reasoning repair.}
+GLoRe combines global and local refinement according to the predicted
+location of a reasoning error \cite{havrilla2024glore}. StepCo similarly
+alternates process-level verification and revision, regenerating reasoning
+from a detected low confidence step \cite{wu2025stepco}. StepGuard therefore
+does not claim that suffix-level regeneration is itself novel. Instead, it
+treats intervention scope as an experimental choice and compares localized
+suffix repair with complete regeneration under shared detector signals,
+candidate budgets, and acceptance policies. Our results favor complete
+regeneration in the evaluated settings, so the primary experiments use it in
+the strong-model intervention experiments while keeping suffix repair as an ablation study.
+
+\textbf{Model cascades and selective escalation.}
+Model-routing systems allocate requests across models with different
+capabilities and costs. FrugalGPT constructs cascades that invoke additional
+models according to estimated generation quality and an inference budget
+\cite{chen2024frugalgpt}. Hybrid LLM routes queries between smaller and larger
+models using the predicted difficulty of a query and a configurable quality goal
+\cite{ding2024hybridllm}. RouteLLM learns routers from preference data to
+select between weaker and stronger models
+\cite{ong2025routellm}. For reasoning tasks, mixture-of-thought cascades use
+answer consistency to decide when a more capable model is necessary
+\cite{yue2024cascades}. These studies establish that selective model use can
+produce useful cost--performance tradeoffs.
+
+StepGuard differs in the signal used to make the routing decision. Rather
+than estimating difficulty only from the question, model preference, or
+answer-level agreement, StepGuard examines the reasoning trace already
+produced by the lower-tier system and routes according to step-level process
+risk. Its same-budget random-routing control tests whether this signal
+allocates calls from the stronger model more effectively than non-selective methods, and its operating modes showcase the resulting cost--accuracy frontier.
+
+\textbf{Regression-aware and trustworthy inference.}
+Routing a trace to a stronger model does not guarantee that the replacement
+will be correct. Both intrinsic self-correction and externally prompted
+revision can alter an initially correct answer
+\cite{huang2024selfcorrect,tyen2024errors}. StepGuard therefore treats
+routing and replacement as separate decisions. It records wrong-to-correct
+corrections and correct-to-wrong regressions independently and optionally
+applies an acceptance guard after candidate generation. This design does not
+assume that lower detector risk implies improved correctness. Instead, it
+makes the correction--regression tradeoff explicit and allows the routing
+policy and acceptance policy to be evaluated separately.
+
+Taken together, StepGuard's contribution is not a new process verifier, suffix
+repair algorithm, or model router in isolation. Its novelty is the use of
+step-level risk from an already generated reasoning trace as an explicit
+strong-model routing signal, combined with an evaluation design that separates
+verification, routing, candidate generation, and optional acceptance. Frozen
+candidate pools and a same-budget random-routing control isolate whether the
+process signal allocates a fixed generation budget effectively, while separate
+acceptance experiments measure the correction--regression trade-off without
+attributing it to routing. This combination distinguishes StepGuard from
+input-difficulty routers, answer-agreement cascades, and correction methods
+that automatically replace the original response after revision.
+
+\chapter{Proposed Framework}
+\label{sec:framework}
+
+StepGuard is an inference-time framework that uses process-level reasoning
+risk to decide whether an existing trace should be retained or escalated to a stronger model. It separates four decisions: how the trace is scored, whether stronger-model computation is needed, how an alternative candidate is generated, and whether that candidate should replace the original response. This separation is important because detecting a suspicious step does not establish that the final answer is wrong, and generating a lower-risk candidate does not establish that the candidate is correct.
+
+Figure~\ref{fig:stepguard-framework} shows the revised architecture. A
+weaker model or external source provides an initial reasoning trace. The
+process verifier scores its intermediate steps, and a routing policy either
+retains the trace or sends it to a stronger model. Routed candidates may be
+accepted directly or evaluated using a separate regression-aware guard.
+Different routing thresholds or fixed call budgets produce different
+cost--accuracy operating points.
+
+\begin{figure}[t]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    >=Latex,
+    box/.style={
+        draw,
+        rounded corners=2pt,
+        minimum width=28mm,
+        minimum height=12mm,
+        align=center,
+        line width=0.7pt
+    },
+    smallbox/.style={
+        draw,
+        rounded corners=2pt,
+        minimum width=25mm,
+        minimum height=10mm,
+        align=center,
+        line width=0.6pt
+    },
+    arrow/.style={
+        -{Latex[length=2.2mm]},
+        line width=0.8pt
+    },
+    control/.style={
+        -{Latex[length=2.0mm]},
+        dashed,
+        line width=0.7pt
+    }
+]
+
+\node[box, fill=stagegray] (input) at (0,0)
+{Question and\\Initial Trace};
+
+\node[box, fill=stagegreen] (verification) at (4.0,0)
+{Process-Level\\Verification};
+
+\node[box, fill=stageorange] (risk) at (8.0,0)
+{Step and Trace\\Risk Scores};
+
+\node[box, fill=stageorange] (routing) at (12.0,0)
+{Routing\\Policy};
+
+\node[smallbox, fill=stagegray] (retained) at (16.0,1.6)
+{Retain Original\\Trace};
+
+\node[smallbox, fill=stageblue] (generation) at (16.0,-1.6)
+{Strong-Model\\Generation};
+
+\node[smallbox, fill=stagegreen] (acceptance) at (20.0,-1.6)
+{Optional Regression-\\Aware Acceptance};
+
+\node[smallbox, fill=stagegray] (rejected) at (20.0,-3.5)
+{Reject Candidate;\\Keep Original};
+
+\node[box, fill=stagegreen] (final) at (24.0,0)
+{Final Trace\\and Answer};
+
+\node[smallbox, fill=stageblue] (mode) at (12.0,2.8)
+{Budget or\\Performance Mode};
+
+\draw[arrow] (input.east) -- (verification.west);
+\draw[arrow] (verification.east) -- (risk.west);
+\draw[arrow] (risk.east) -- (routing.west);
+
+\draw[arrow]
+    (routing.north east)
+    --
+    node[above, sloped, font=\footnotesize] {retain}
+    (retained.west);
+
+\draw[arrow]
+    (routing.south east)
+    --
+    node[below, sloped, font=\footnotesize] {escalate}
+    (generation.west);
+
+\draw[arrow] (generation.east) -- (acceptance.west);
+
+\draw[arrow]
+    (acceptance.east)
+    --
+    node[
+        midway,
+        above,
+        xshift=-20mm,
+        yshift=1mm,
+        font=\footnotesize
+    ] {accept or direct replacement}
+    (final.south west);
+
+\draw[arrow]
+    (acceptance.south)
+    --
+    node[right, font=\footnotesize] {reject}
+    (rejected.north);
+
+\draw[arrow] (retained.east) -- (final.north west);
+\draw[arrow] (rejected.east) -| (final.south);
+
+\draw[control] (mode.south) -- (routing.north);
+
+\end{tikzpicture}%
+}
+\caption{StepGuard as a process-guided selective-escalation framework.
+An initial reasoning trace is scored by a lower-cost process verifier.
+The routing policy either retains the original trace or requests a candidate
+from a stronger model. The candidate may replace the original directly or
+pass through a separate regression-aware acceptance policy. Routing coverage
+determines the operating point on the cost--accuracy frontier.}
+\label{fig:stepguard-framework}
+\Description{A flow diagram of StepGuard. An initial question and reasoning
+trace pass through process-level verification and risk scoring. A routing
+policy either retains the original trace or sends it to a stronger model.
+A generated candidate may be accepted directly, evaluated by a
+regression-aware guard, or rejected in favor of the original trace.}
+\end{figure}
+
+
+\section{Problem Formulation}
+\label{sec:problem-formulation}
+
+Let \(x\) denote an input question and let
+
+\[
+S_0=(s_1,\ldots,s_n)
+\]
+
+be its initial structured reasoning trace, with parsed final answer
+\(a_0=a(S_0)\). The initial trace may be generated within StepGuard or supplied by an external model or dataset. This distinction allows the same framework to work with live model outputs, previously generated traces, and annotated benchmark traces.
+
+Let \(G_H\) denote a higher-tier candidate generator. Invoking \(G_H\) for
+every question gives an unconditional regeneration baseline. StepGuard instead learns nothing new at inference time; it uses a fixed verifier and routing policy \(\pi\) to determine whether \(G_H\) should be called for a particular trace. For record \(j\), the routing decision is
+
+\[
+z_j^{(\pi)} \in \{0,1\},
+\]
+
+where \(z_j^{(\pi)}=0\) retains the initial trace and
+\(z_j^{(\pi)}=1\) requests a candidate from \(G_H\).
+
+This formulation separates the capability of the stronger generator from the
+quality of the routing policy. A routing policy is useful when it directs a
+fixed number of strong-model calls toward traces with greater opportunity for correction than a non-selective policy using the same budget.
+
+
+\section{Process-Level Verification}
+\label{sec:process-verification}
+
+StepGuard records two signals for every reasoning step: an LLM-verifier score and a local contradiction score. These signals can be used independently or combined through a configured scoring rule.
+
+\subsection{LLM Verifier}
+
+Given the question and complete reasoning trace, the verifier returns one
+judgment for every reasoning step together with an estimated error score
+
+\[
+v_i\in[0,1].
+\]
+
+Higher values indicate greater estimated risk that step \(s_i\) is incorrect.
+Verifier responses must align one-to-one with the parsed reasoning steps.
+Malformed responses, missing judgments, and extra judgments are rejected outright.
+
+\subsection{Contradiction Signal}
+
+For step \(s_i\), the contradiction detector uses up to two preceding steps
+as the premise and \(s_i\) as the hypothesis. A local
+RoBERTa-large-MNLI model \cite{liu2019roberta} returns a contradiction score
+
+\[
+c_i\in[0,1].
+\]
+
+This score is treated as an auxiliary consistency signal rather than a direct correctness judgment. A generic NLI model may assign high contradiction probability to valid arithmetic transformations, newly introduced intermediate facts, or reasoning that is not written as ordinary natural language.
+
+
+\section{Risk Scoring and Routing}
+\label{sec:risk-routing}
+
+StepGuard supports several prespecified step-risk functions. Verifier-only
+and contradiction-only scoring use
+
+\[
+r_i^{(V)}=v_i
+\qquad\text{and}\qquad
+r_i^{(C)}=c_i.
+\]
+
+The weighted rule is
+
+\[
+r_i^{(W)}=\min(1,w_vv_i+w_cc_i),
+\]
+
+where the evaluated configuration uses \(w_v=0.75\) and
+\(w_c=0.25\). We also retain an additive rule,
+
+\[
+r_i^{(A)}=\min(1,v_i+c_i).
+\]
+
+The resulting values are detector operating signals rather than calibrated
+probabilities. When labeled development data are available, the scoring rule
+and threshold are selected on the development partition and frozen before evaluation.
+
+For a selected rule, define the trace routing score as
+
+\[
+q(S)=\max_{1\leq i\leq n} r_i.
+\]
+
+A threshold policy routes the trace when
+
+\[
+z_{\tau}(S)=\mathbb{1}[q(S)>\tau].
+\]
+
+For a routed trace, the earliest step exceeding the threshold is
+
+\[
+i^{*}(S)=\min\{\,i\mid r_i>\tau\,\}.
+\]
+
+The routing decision \(z_{\tau}(S)\) determines whether stronger-model
+computation is requested. The localization \(i^{*}\) is additionally used
+when the selected candidate mode performs suffix repair.
+
+For any trace \(T\), StepGuard also records mean trace risk,
+
+\[
+R(T)=\frac{1}{|T|}\sum_{i=1}^{|T|} r_i(T),
+\]
+
+for candidate comparison and acceptance. The maximum score \(q(S)\), earliest risky step \(i^{*}\), and mean score \(R(S)\) serve different purposes and are reported separately. In particular, a reduction in \(R(S)\) does not strictly imply that the final answer has become correct.
+
+A fixed budget policy may instead select the \(B\) highest-risk traces:
+
+\[
+\mathcal{I}_{B}
+\in
+\operatorname*{arg\,max}_{\substack{
+I\subseteq\{1,\ldots,N\}\\
+|I|=B
+}}
+\sum_{j\in I} q(S_j).
+\]
+
+The evaluated ranked policy uses the local contradiction signal only as a tie-breaker. This produces exactly \(B\) strong-model
+opportunities and allows routing policies to be compared at identical
+coverage.
+
+
+\section{Strong-Model Candidate Generation}
+\label{sec:candidate-generation}
+
+When a trace is routed, StepGuard supports complete regeneration and localized suffix repair.
+
+Under complete regeneration, the higher-tier model receives the question and
+produces a new reasoning trace independently of the initial trace:
+
+\[
+C_{\mathrm{full}} = G_H(x).
+\]
+
+Under suffix repair, the generator retains the portion preceding the earliest risky step and regenerates the remaining reasoning:
+
+\[
+C_{\mathrm{suffix}}
+=
+(s_1,\ldots,s_{i^{*}-1})
+\oplus
+G_H\!\left(x,s_1,\ldots,s_{i^{*}-1}\right),
+\]
+
+where \(\oplus\) denotes concatenation of the retained prefix and generated
+continuation. The retained prefix is not assumed to be correct; it is simply
+the portion not selected for replacement by the detector.
+
+Both candidate types are parsed using the same task specific answer
+normalizer and can be rescored by the same verifier. Our controlled comparison finds that complete regeneration produces stronger final answer outcomes and is not inherently more token-expensive in the evaluated settings. The primary selective-escalation experiments therefore use \(C_{\mathrm{full}}\), while
+\(C_{\mathrm{suffix}}\) remains a repair-scope ablation.
+
+Candidate construction and policy evaluation are separated experimentally.
+Each generated candidate, parsed answer, detector output, usage record, and
+judge output is stored before alternative policies are compared. The
+candidate freezing protocol is an evaluation control rather than a component
+of the deployment architecture and is described in
+Section~\ref{sec:experimental-design}.
+
+
+\section{Regression-Aware Acceptance}
+\label{sec:regression-aware-acceptance}
+
+Routing and replacement are separate decisions. Let \(S\) be the original
+trace and \(C\) a routed candidate. Direct replacement returns \(C\) without
+an additional acceptance call and is used to separate routing and candidate
+quality in the primary cost--accuracy analysis.
+
+Accordingly, the primary MATH and BIG-Bench experiments use direct replacement.
+The risk-aware and judge-aware policies below are evaluated as a separate
+acceptance ablation and are not included in the reported primary routing costs.
+
+Risk-aware policies first apply
+
+\[
+g_R(S,C)=\mathbb{1}[R(C)\leq R(S)].
+\]
+
+For judge-aware policies, a separate model call returns estimated support for the original answer \(p_o\), support for the candidate answer \(p_c\),
+estimated regression probability \(p_{\mathrm{reg}}\), and a binary
+preference \(b\) indicating whether the candidate is clearly superior. We
+define
+
+\[
+g_S=\mathbb{1}[p_c\geq p_o-\delta],
+\qquad
+g_Q=\mathbb{1}[p_{\mathrm{reg}}\leq\rho],
+\]
+
+where the evaluated configurations use support tolerance
+\(\delta=0.05\) and maximum estimated regression risk \(\rho=0.35\).
+
+\begin{table}[t]
+\centering
+\caption{Candidate acceptance policies applied after routing.}
+\label{tab:acceptance_policies}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{l c p{4.3cm} p{2.5cm}}
+\toprule
+\textbf{Policy} &
+\textbf{Gold} &
+\textbf{Acceptance condition} &
+\textbf{Role} \\
+\midrule
+
+Direct Replacement &
+No &
+Always accept a completed routed candidate &
+Routing baseline \\
+
+Risk-Only &
+No &
+\(g_R\) &
+Permissive guard \\
+
+Strict Judge &
+No &
+\(g_R\land g_S\land g_Q\land b\) &
+Conservative guard \\
+
+Updated Judge &
+No &
+\(g_R\land g_S\land g_Q\) &
+Deployable guard \\
+
+Oracle Guard &
+Yes &
+\(g_R\land\neg\text{gold-regression}\) &
+Diagnostic only \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\textbf{Direct Replacement.}
+Every completed candidate replaces its routed original. This policy requires
+no candidate rescoring or judge call and directly measures whether routing
+allocates stronger model generations effectively.
+
+\textbf{Risk-Only.}
+Risk-Only accepts a candidate when its mean measured risk does not exceed that of the original trace. It does not estimate answer correctness and therefore isolates the behavior of the detector-derived risk objective.
+
+\textbf{Strict Judge Guard.}
+Strict Judge requires non-increasing risk, sufficient support for the
+candidate answer, low estimated regression probability, and an explicit judge preference for the candidate.
+
+\textbf{Updated Judge Guard.}
+Updated Judge applies the risk, support, and regression gates without
+requiring the candidate to be judged strictly superior. It may therefore
+accept an answer-preserving candidate when both answers appear similarly
+supported. It remains an estimated safeguard rather than a guarantee.
+
+\textbf{Oracle Guard.}
+Oracle Guard uses the gold answer to reject candidates that change a correct
+answer into an incorrect one. It is used only for analysis and is
+not deployable.
+
+Acceptance policies are evaluated using wrong-to-correct and
+correct-to-wrong transitions in addition to overall accuracy. This prevents a policy that removes regressions by rejecting nearly every useful correction from appearing superior.
+
+
+\section{Operating Modes and Cost--Accuracy Tradeoffs}
+\label{sec:operating-modes}
+
+A routing policy determines both final accuracy and the amount of
+higher-tier computation used. For a dataset containing \(N\) traces, the
+number and fraction of routed records are
+
+\[
+K_{\pi}=\sum_{j=1}^{N}z_j^{(\pi)}
+\qquad\text{and}\qquad
+\kappa_{\pi}=\frac{K_{\pi}}{N}.
+\]
+
+Let \(C_D\) be the cost of scoring all initial traces, \(C_G(j)\) the cost of
+generating a higher-tier candidate for routed record \(j\), and
+\(C_A(\pi)\) the cost of any candidate rescoring or acceptance calls. The
+estimated intervention cost is
+
+\[
+C(\pi)
+=
+C_D
++
+\sum_{j=1}^{N}z_j^{(\pi)}C_G(j)
++
+C_A(\pi).
+\]
+
+For the unconditional regeneration baseline, which does not require detector-based routing, the corresponding intervention cost is
+
+\[
+C_{\mathrm{uncond}}
+=
+\sum_{j=1}^{N} C_G(j).
+\]
+
+This accounting includes the detector cost even for traces that are not
+escalated. Direct replacement has \(C_A(\pi)=0\), while judge-aware policies
+incur additional verification and acceptance calls. Experimental cost
+estimates use recorded aggregate provider usage and explicitly identify cases where per-record usage is unavailable.
+
+We evaluate three named operating modes. \emph{Budget} uses the frozen
+development-selected verifier threshold. \emph{Balanced} lowers that threshold to increase coverage and is treated as exploratory. \emph{Performance} uses a fixed ranked strong-model budget chosen to approach the unconditional regeneration ceiling. The exact thresholds, route counts, and protocol status of each mode are reported in the experimental design rather than built into the general framework.
+
+For policy \(\pi\), final accuracy is
+
+\[
+A(\pi)
+=
+\frac{1}{N}
+\sum_{j=1}^{N}
+\mathbb{1}
+\left[
+a_j^{(\pi)}=a_j^{*}
+\right],
+\]
+
+where \(a_j^{*}\) is the gold answer. Varying \(\pi\) produces a set of
+\((C(\pi),A(\pi))\) operating points. StepGuard does not assume that one point is optimal for every deployment. Instead, the frontier exposes how much accuracy is retained as stronger model coverage and estimated cost change.
+
+
+
+\chapter{Experimental Design}
+\label{sec:experimental-design}
+
+We organize the experiments around five research questions. The studies and
+their roles are summarized in Table~\ref{tab:study-design}. We
+separate detector validity, routing quality, candidate quality, and acceptance behavior so that improvements from a stronger generator are not attributed entirely to the StepGuard routing policy.
+
+\section{Research Questions}
+\label{sec:research-questions}
+
+\begin{itemize}
+    \item \textbf{RQ1: Detector validity.}
+    Can the process verifier identify erroneous traces and localize their first erroneous steps against external verified annotations?
+
+    \item \textbf{RQ2: Routing value.}
+    Does process-risk routing allocate a fixed number of strong-model calls
+    more effectively than uniform random routing?
+
+    \item \textbf{RQ3: Cost--accuracy tradeoffs.}
+    How much of the accuracy available from unconditional strong-model
+    regeneration can StepGuard retain at different routing budgets?
+
+    \item \textbf{RQ4: Cross-domain transfer and output robustness.}
+    Do the routing policies transfer beyond mathematics, and how do output
+    limits affect the resulting measurements?
+
+    \item \textbf{RQ5: Regression control and intervention scope.}
+    How do acceptance policies and suffix versus complete regeneration affect corrections, regressions, and resource use?
+\end{itemize}
+
+\begingroup
+\singlespacing
+\small
+\renewcommand{\arraystretch}{1.18}
+\begin{longtable}{
+>{\RaggedRight\arraybackslash}p{0.23\textwidth}
+>{\RaggedRight\arraybackslash}p{0.69\textwidth}}
+\caption{Evaluation studies and their protocol roles. The BIG-Bench
+confirmation prepared 300 records but analyzes 200 after a pre-unblinding
+scope amendment caused by systematic word-sorting truncation.}
+\label{tab:study-design}\\
+\toprule
+\textbf{Study} &
+\textbf{Data; Records; Protocol role; Primary comparison} \\
+\midrule
+\endfirsthead
+
+\multicolumn{2}{c}{\textit{Table \thetable\ continued}}\\
+\toprule
+\textbf{Study} &
+\textbf{Data; Records; Protocol role; Primary comparison} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{2}{r}{\textit{Continued on next page}}\\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+Detector validation &
+\textbf{Data:} ProcessBench GSM8K\par
+\textbf{Records:} 100 development + 300 held-out\par
+\textbf{Protocol role:} Development selection followed by frozen held-out evaluation\par
+\textbf{Primary comparison:} Verifier-only detector versus the historical verifier--NLI configuration \\[0.8em]
+
+Cross-tier selective escalation &
+\textbf{Data:} ProcessBench MATH\par
+\textbf{Records:} 400\par
+\textbf{Protocol role:} Frozen Budget policy; exploratory frontier\par
+\textbf{Primary comparison:} Selective GPT-5.5 regeneration versus unconditional GPT-5.5 \\[0.8em]
+
+Same-budget routing control &
+\textbf{Data:} Same MATH cohort\par
+\textbf{Records:} 400\par
+\textbf{Protocol role:} Frozen-candidate secondary control\par
+\textbf{Primary comparison:} Detector routing versus exact uniform routing at 215 calls \\[0.8em]
+
+Non-mathematical transfer &
+\textbf{Data:} BIG-Bench Mistake\par
+\textbf{Records:} 300 prepared; 200 analyzed\par
+\textbf{Protocol role:} Policies frozen before generation; scope amended before label access\par
+\textbf{Primary comparison:} Transferred Budget and Performance routing versus unconditional GPT-5.5 \\[0.8em]
+
+Acceptance and repair-scope ablations &
+\textbf{Data:} ProcessBench MATH\par
+\textbf{Records:} 400\par
+\textbf{Protocol role:} Offline replay over frozen candidates\par
+\textbf{Primary comparison:} Direct replacement, risk and judge guards; suffix versus full regeneration \\[0.8em]
+
+Secondary robustness &
+\textbf{Data:} MATH, ProcessBench, StrategyQA, GSM8K\par
+\textbf{Records:} 400 self-intervention; 100 per verifier; 40 per provider\par
+\textbf{Protocol role:} Exploratory\par
+\textbf{Primary comparison:} Homogeneous-model intervention and OpenAI, Gemini, and Mistral transfer \\
+\end{longtable}
+\endgroup
+
+
+\section{Datasets and Partitions}
+\label{sec:datasets}
+
+\textbf{ProcessBench GSM8K detector partition.}
+For ground-truth detector validation, we use the 400 trace GSM8K partition of ProcessBench \cite{zheng2025processbench}. Every trace is labeled with either the index of its first erroneous step or \(-1\) when all annotated steps are correct. We randomly partition the data into 100 labeled
+development traces and 300 separately held out traces. The development partition contains 52 erroneous and 48 correct traces, and the held out partition contains 155 erroneous and 145 correct traces. Held out labels and answers are stored separately until detector outputs and configurations are frozen.
+
+\textbf{ProcessBench MATH partition.}
+The primary study joins ProcessBench MATH traces with the original MATH
+reference solutions \cite{hendrycks2021math,zheng2025processbench}. Candidate
+eligibility is determined without detector scores, answer correctness, or
+process labels. The preparation procedure retains records whose extracted
+reference answer is supported by the numeric evaluation protocol and whose
+normalized reference agrees with the final-answer correctness label stored by
+ProcessBench. This produces 544 eligible records, from which 400 are selected
+deterministically.
+
+An audit against the pinned original MATH solutions shows that the selected
+cohort contains 398 single-number answers and two comma-separated numeric-list
+answers. The two list-valued cases entered the cohort because commas were
+removed during preparation; both are therefore evaluated against their full
+reference lists rather than as single numbers. This restriction makes exact
+answer checking reproducible, but it narrows generalization to the broader
+MATH benchmark, which also contains symbolic expressions, sets, intervals,
+and other answer forms.
+
+The candidate-generation inputs remove gold answers, first-error labels, and
+final-answer correctness until detector scores and candidate outputs have been
+frozen and hashed. The initial traces were generated by
+Qwen2.5-Math-72B-Instruct. Within the 400-record partition, 224 original
+answers are correct and 176 are incorrect.
+
+\textbf{BIG-Bench Mistake confirmation partition.}
+For non-mathematical transfer, we use BIG-Bench Mistake
+\cite{tyen2024errors}. We remove all 400 record identifiers used in the
+earlier detector development and held-out studies. From the remaining options, we randomly select 100 records each
+from logical deduction, tracking shuffled objects, and word sorting. The
+resulting 300 record partition is selected without any sort of outcome stratification, and its labels remain separate during detector scoring and candidate generation to avoid issues.
+
+The word-sorting candidate generations fail the output-completion requirement described in Section~\ref{sec:output-budget}. Following the frozen reporting protocol, we amend the analyzed scope to the 200 completed logical-deduction and object-tracking records after inspecting completion status but before accessing answer labels. The two task analysis therefore does not select tasks according to their observed accuracy.
+
+\textbf{Supporting datasets.}
+Historical acceptance, repair-scope, and provider-transfer studies use the existing GSM8K and StrategyQA subsets
+\cite{cobbe2021verifiers,geva2021strategyqa}. These preserved artifacts are
+used only for supporting analysis and are not combined with the primary MATH
+or non-mathematical results.
+
+
+\section{Models and Prompts}
+\label{sec:models-prompts}
+
+The process verifier in the primary studies is the OpenAI model
+\nolinkurl{gpt-5.4-mini-2026-03-17}. It runs at temperature zero and returns
+exactly one indexed error judgment for each parsed reasoning step. The local
+contradiction component uses
+\nolinkurl{FacebookAI/roberta-large-mnli}
+\cite{liu2019roberta}. Verifier responses with missing, additional, or
+misaligned judgments are rejected and retried.
+
+The stronger model candidate generator is
+\nolinkurl{gpt-5.5-2026-04-23} with medium reasoning effort. Temperature is
+omitted because reasoning mode is enabled. MATH generation uses the
+\texttt{cot\_steps\_v1} prompt, which requests a numbered reasoning trace
+and a separately parseable final answer. BIG-Bench generation uses a
+task-specific full-regeneration prompt while preserving the same separation
+between reasoning and final answer.
+
+Every stronger model record receives exactly one frozen GPT-5.5 candidate,
+including records that a selective policy would not route. Generating a
+candidate for every record allows selective policies and unconditional
+regeneration to be compared offline without additional sampling variation.
+The generated candidate pool has gold answers blinded, and is hashed before answer labels are joined.
+
+The secondary homogeneous-model control uses frozen
+\nolinkurl{gpt-5.4-mini-2026-03-17} generations as both the starting traces and
+candidate-model family. The exploratory provider studies retain their
+previously pinned OpenAI, Gemini, and Mistral-family model identifiers. Those studies demonstrate implementation transfer and are not treated as rankings of general provider capability.
+
+
+\section{Detector Selection}
+\label{sec:detector-selection}
+
+On the 100 labeled ProcessBench GSM8K development traces, we evaluate weighted verifier--contradiction combinations over a prespecified threshold selection from 0.05 to 0.95. Verifier weights range from zero to one in increments of 0.05, with the contradiction weight set to the complement. Selection first maximizes official ProcessBench F1, followed by exact-label accuracy, evaluable-step F1, lower evaluable-step false-positive rate, and proximity to the reference configuration.
+
+Before held-out labels are joined, we freeze two detector configurations. The historical reference uses
+
+\[
+w_v=0.75,\qquad w_c=0.25,\qquad \tau=0.20,
+\]
+
+while the development-selected configuration uses verifier-only risk with
+
+\[
+\tau=0.05.
+\]
+
+Both conditions are evaluated from the same stored verifier and contradiction outputs on the 300 held-out traces. This avoids introducing a second model sample. Since ProcessBench identifies only the first erroneous step, post-error steps are excluded from per-step classification metrics.
+
+The development-selected verifier-only detector is transferred to the MATH
+cohort without MATH-specific recalibration. The BIG-Bench confirmation uses
+the previously frozen task-guided verifier prompt and the same verifier-only
+risk definition.
+
+
+\section{Routing Policies and Baselines}
+\label{sec:routing-policies}
+
+\textbf{Budget mode.}
+The primary MATH policy uses the frozen verifier threshold
+
+\[
+\tau=0.05.
+\]
+
+It routes 215 of 400 MATH traces. This routing policy is frozen before GPT-5.5 candidate outcomes are inspected and is therefore the primary strong-model operating point.
+
+\textbf{Balanced mode.}
+Balanced mode lowers the verifier threshold to
+
+\[
+\tau=0.01,
+\]
+
+routing 260 of 400 MATH traces. This mode is selected during exploration of the frozen candidate pool after the fact and is reported as exploratory.
+
+\textbf{Performance mode.}
+Performance mode ranks traces by descending maximum verifier risk, descending maximum contradiction score as a tie-breaker, and ascending
+record identifier as a final tie-breaker. It routes the highest ranked 335 of 400 MATH traces. The MATH Performance result is exploratory because its
+coverage is selected after the MATH candidate outcomes are available.
+
+For the fresh BIG-Bench confirmation, the Budget and Balanced thresholds are
+frozen before detector scoring and GPT-5.5 generation. Performance coverage is transferred from the MATH ratio \(335/400\). The initial 300-record protocol therefore specifies 251 routes. After the pre-unblinding exclusion of word sorting, the nearest proportional two task budget is frozen at 168 of 200 records before answer labels are accessed.
+
+\textbf{Unconditional regeneration.}
+The unconditional baseline replaces every original trace with its frozen
+GPT-5.5 candidate. It represents the maximum generation coverage available
+from the shared candidate pool. It is not an oracle as a stronger-model candidate may still be incorrect.
+
+\textbf{Same-budget random routing.}
+A separate MATH control uses the frozen GPT-5.4-mini regeneration pool. The
+detector routes 215 records, while the random baseline selects exactly 215 of 400 records uniformly without replacement. Since the regeneration outcome
+for every record is already frozen, the random-routing distribution is
+computed exactly rather than estimated through repeated simulation.
+
+\textbf{Original-trace baseline.}
+The original baseline retains every initial trace and performs no
+stronger model generation calls. Detector cost is added only when comparing
+end-to-end StepGuard operating costs.
+
+
+\section{Output-Budget Protocol}
+\label{sec:output-budget}
+
+Output-limit events are treated as execution failures rather than ordinary
+incorrect answers. For every request, we retain the configured output limit,
+completion status, provider finish reason, response usage, and retry status.
+Answer accuracy is computed only after this completion audit.
+
+The first-pass MATH candidate pool uses a 1,600-token output limit. Of the 400
+GPT-5.5 responses, 397 complete with parseable answers and all 397 are correct.
+Exactly three incomplete records are retried with a 3,200-token limit. All
+three retries complete and are correct, producing the reported 400/400 result.
+The first-pass result and the result after measured retries are distinguished,
+and every cost comparison using a recovered candidate includes its retry
+usage.
+
+The BIG-Bench candidate pool begins with a 3,200-token limit. The 200
+logical-deduction and tracking-shuffled-objects responses all complete on the
+first pass. In contrast, all 100 word-sorting generations reach the output
+limit without completing. A retry at 6,400 tokens completes only one response;
+99 remain incomplete. The task is therefore excluded on completion grounds,
+after completion status is inspected but before answer labels are accessed. A
+third attempt is not performed because the remaining prepaid research budget
+is insufficient for another high-output run. The exclusion is not based on
+observed word-sorting accuracy.
+
+The failed word-sorting requests are reported as experimental execution
+overhead. They are excluded from the estimated deployment comparison over the
+final 200-record logical-deduction and object-tracking scope. This distinction
+prevents incomplete exploratory execution from being represented either as
+successful deployment cost or as ordinary model inaccuracy.
+
+\section{Frozen Candidates and Supporting Ablations}
+\label{sec:frozen-candidates}
+
+Every primary routing comparison replays policies over one stored candidate
+per record. Original traces, candidates, normalized answers, verifier scores, contradiction scores, completion status, and usage summaries are frozen before policy outcomes are calculated. This design removes candidate-sampling variation from comparisons among routing policies, but it does not estimate variance across decoding seeds.
+
+The acceptance-policy ablation compares Direct Replacement, Risk-Only, Strict Judge, Updated Judge, and Oracle Guard over common stored proposals. The oracle uses gold correctness only to diagnose avoidable correct-to-wrong transitions and is not deployable.
+
+The repair-scope ablation compares one suffix-repair candidate with one
+complete-regeneration candidate under common original traces, detector
+outputs, intervention opportunities, and acceptance policies. These
+candidates use GPT-5.4-mini and are distinct from the later GPT-5.5
+cost--accuracy frontier.
+
+The homogeneous-model control begins from the 400 frozen GPT-5.4-mini complete regenerations and applies another StepGuard intervention to the 66 traces flagged in that new grouping. As ProcessBench process labels describe
+the original Qwen traces, they are not reused as process labels for these
+OpenAI-generated traces.
+
+Cross-verifier and full-provider studies remain exploratory supporting
+analysis. They retain the original task profiles, provider-specific retry
+settings, concurrency limits, and checkpoints. Runtime differences are
+reported descriptively because provider and account rate limits are not
+controlled experimental variables.
+
+
+\section{Metrics, Cost Accounting, and Statistical Analysis}
+\label{sec:evaluation-metrics}
+
+\textbf{Detector metrics.}
+The primary ProcessBench metric is official benchmark F1, defined as the
+harmonic mean of exact first-error localization accuracy on erroneous traces
+and correct-trace accuracy on fully correct traces. This differs from
+conventional classification F1. We additionally report exact trace-label
+accuracy, error-detection precision, recall, F1, false-positive rate, confusion counts, exact first-error localization, and classification metrics over evaluated steps.
+
+\textbf{Routing and answer metrics.}
+For every routing policy, we report original and final accuracy,
+wrong-to-correct corrections, correct-to-wrong regressions, strong-model call count, generation coverage, and accepted or attempted interventions when an acceptance guard is used. We also report the proportion of the corrections and net accuracy gain available from unconditional regeneration that each selective policy retains.
+
+\textbf{Cost accounting.}
+Provider usage records input, output, reasoning-output, and total tokens when
+available, together with logical calls, unsuccessful generations, retries,
+latency, rate-limit waiting, HTTP 429 responses, and unrecovered failures.
+Dollar values are retail-equivalent estimates derived from recorded token
+usage and the provider prices verified on October 17, 2026:
+
+\[
+\begin{aligned}
+\text{GPT-5.4-mini:}\quad&
+\$0.75/\text{M input},\quad \$4.50/\text{M output},\\
+\text{GPT-5.5:}\quad&
+\$5.00/\text{M input},\quad \$30.00/\text{M output}.
+\end{aligned}
+\]
+
+The values are estimated deployment costs, not measured production savings or
+billing statements. Selective operating points include GPT-5.4-mini detector
+usage for every record, GPT-5.5 generation for routed records, and the measured
+retry usage for any routed candidate recovered after an output-limit failure.
+Unconditional regeneration includes GPT-5.5 generation for every record and
+the same applicable retry usage. When per-record generation usage is
+unavailable, selective-generation cost is estimated from the pooled mean
+candidate cost multiplied by the number of routed records.
+
+The frozen Budget threshold is the primary MATH routing policy. Balanced and
+Performance are post-hoc exploratory operating points calculated by replaying
+the same frozen candidate pool. For the 200-record BIG-Bench analysis, detector
+usage is scaled from the 300-record scoring run and completed-generation usage
+is isolated from the incomplete word-sorting attempts. The failed first and
+second word-sorting passes are disclosed separately as experimental execution
+overhead and are not included in the two-task deployment estimate.
+
+\textbf{Statistical analysis.}
+Acceptance and repair-scope comparisons use paired,
+stratified bootstrap intervals and exact paired tests where appropriate. For the MATH same-budget control, the frozen candidate pool contains 146
+wrong-to-correct outcomes, 16 correct-to-wrong outcomes, and 238 neutral
+outcomes under unconditional GPT-5.4-mini regeneration. The random-routing
+test calculates the distribution obtained by selecting 215 records without replacement. We report its expected accuracy, central 95\% interval, and exact one-sided probability of matching or exceeding the detector's net gain.
+
+The cost--accuracy frontier is a replay over one frozen
+candidate per record. Its operating points therefore do not estimate
+generation variance. The Budget policy is treated as the frozen primary MATH
+condition while Balanced and Performance are treated as exploratory. The
+BIG-Bench transfer is interpreted as a fresh policy-transfer study subject.
+
+All prepared subsets, protocol manifests, configurations, model outputs,
+candidate pools, execution summaries, and analysis reports are stored as
+versioned JSON or JSONL artifacts. Selection seeds, source revisions, and
+SHA-256 hashes are recorded so that resumable execution does not overwrite or alter prior experiment artifacts.
+
+\chapter{Results}
+\label{results}
+
+We first report the primary selective-escalation experiment on ProcessBench
+MATH. The primary MATH and BIG-Bench results use direct replacement, so they
+measure routing and candidate quality without an additional acceptance judge.
+We then evaluate whether the verifier allocates strong-model calls better than
+random routing, test whether the resulting operating modes transfer to
+non-mathematical tasks, and examine detector validity, output-budget
+sensitivity, acceptance, and repair scope. Regression-aware acceptance is
+reported separately on the earlier GPT-5.4-mini candidate pool.
+
+\section{Selective Escalation on ProcessBench MATH}
+\label{math-selective-escalation}
+
+The original Qwen2.5-Math-72B-Instruct traces answer 224 of the 400
+ProcessBench MATH questions correctly, for an initial accuracy of 56.0\%.
+Unconditional GPT-5.5 regeneration answers all 400 questions correctly after
+three output-capped responses are retried with a larger output budget.
+
+We verified this unusual ceiling result in a separate artifact audit. The
+generation inputs and saved model outputs contain no gold-answer or correctness
+fields, and their hashes match the frozen experiment configuration. Exact
+answers are joined only during offline evaluation. The first pass produces 397
+complete responses, all correct; the remaining three are incomplete rather
+than scored as wrong and become correct after the documented larger-budget
+retry. For the 398 single-number cases, evaluation removes formatting such as
+currency symbols and thousands separators and compares the resulting numeric
+value. The two comma-separated numeric-list cases are checked against their
+complete pinned reference lists. Thus, 100\% denotes 400 correct answers after
+three disclosed retries, not 400 first-pass completions.
+
+Table~\ref{tab:math-frontier} compares unconditional regeneration with three
+selective operating modes. The Budget mode routes 215 traces to GPT-5.5 and raises accuracy from 56.0\% to 93.75\%. It corrects 151 answers without
+introducing a regression. Including the GPT-5.4-mini verifier and the measured retry cost, its estimated end-to-end cost is \$2.850, compared with \$4.287 for unconditional GPT-5.5 regeneration. This corresponds to an estimated saving of 33.5\% while retaining 85.8\% of the accuracy gain available from unconditional regeneration.
+
+\begin{table}[t]
+\centering
+\caption{Selective-escalation results on 400 ProcessBench MATH records after
+measured output-budget retries. Selective costs include GPT-5.4-mini
+verification, routed GPT-5.5 generation, and the three applicable retry
+requests. The unconditional comparison includes GPT-5.5 generation and the
+same three retries. Balanced and Performance were identified after examining
+the MATH outcomes and are therefore exploratory.}
+\label{tab:math-frontier}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Mode} & \textbf{Status} &
+\textbf{GPT-5.5 calls} &
+\textbf{Final acc.} &
+\textbf{$\Delta$ acc.} &
+\textbf{W$\rightarrow$C} &
+\textbf{Est. cost} &
+\textbf{Savings} \\
+\midrule
+Original traces & Reference & 0   & 56.00\% & 0.00 pp  & 0   & --      & -- \\
+Budget           & Frozen primary & 215 & 93.75\% & +37.75 pp & 151 & \$2.850 & 33.5\% \\
+Balanced         & Post-hoc exploratory & 260 & 95.25\% & +39.25 pp & 157 & \$3.312 & 22.7\% \\
+Performance      & Post-hoc exploratory & 335 & 98.25\% & +42.25 pp & 169 & \$4.081 & 4.8\% \\
+Full GPT-5.5     & Reference ceiling & 400 & 100.00\% & +44.00 pp & 176 & \$4.287 & 0.0\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:cost-accuracy-frontier} shows the measured accuracy--cost frontier. The additional operating points illustrate the
+trade-off between stronger-model coverage, estimated cost, and final accuracy. Balanced routes 260 records and reaches 95.25\% accuracy with 22.7\% estimated savings. Performance routes 335 records and reaches 98.25\% accuracy with 4.8\% estimated savings. Performance retains 96.0\% of the accuracy gain obtained by regenerating every record. However, only Budget was frozen before GPT-5.5 generation. Balanced and Performance describe the frontier present in this cohort rather than independently validated deployment policies.
+
+No correct original answer becomes incorrect in this experiment because the
+measured GPT-5.5 candidates are correct after retries. Consequently, the MATH results primarily measure call allocation and cost, not the ability of an acceptance policy to distinguish good candidates from regressions.
+
+\begin{figure}[t]
+\centering
+
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.82\textwidth,
+    height=0.34\textwidth,
+    xmin=-0.15,
+    xmax=4.55,
+    ymin=50,
+    ymax=102.5,
+    xlabel={Estimated intervention cost (USD)},
+    ylabel={Final-answer accuracy (\%)},
+    xtick={0,1,2,3,4},
+    ytick={50,60,70,80,90,100},
+    grid=major,
+    grid style={
+        draw=black!15,
+        line width=0.4pt
+    },
+    axis line style={
+        draw=black!70,
+        line width=0.6pt
+    },
+    tick label style={
+        font=\footnotesize
+    },
+    label style={
+        font=\small
+    },
+    clip=false
+]
+
+% Dashed guide connecting the measured operating points.
+\addplot[
+    draw=frontiergray,
+    dashed,
+    line width=0.9pt
+]
+coordinates {
+    (0.000,56.00)
+    (2.850,93.75)
+    (3.312,95.25)
+    (4.081,98.25)
+    (4.287,100.00)
+};
+
+% Original traces.
+\addplot[
+    only marks,
+    mark=diamond*,
+    mark size=3.2pt,
+    draw=frontiergray,
+    fill=frontiergray
+]
+coordinates {
+    (0.000,56.00)
+};
+
+% Frozen Budget policy.
+\addplot[
+    only marks,
+    mark=*,
+    mark size=4.2pt,
+    draw=frontierblue,
+    fill=frontierblue
+]
+coordinates {
+    (2.850,93.75)
+};
+
+% Exploratory Balanced policy.
+\addplot[
+    only marks,
+    mark=triangle*,
+    mark size=4.0pt,
+    draw=frontierorange,
+    fill=frontierorange
+]
+coordinates {
+    (3.312,95.25)
+};
+
+% Exploratory Performance policy.
+\addplot[
+    only marks,
+    mark=diamond*,
+    mark size=4.0pt,
+    draw=frontiergreen,
+    fill=frontiergreen
+]
+coordinates {
+    (4.081,98.25)
+};
+
+% Unconditional GPT-5.5 regeneration.
+\addplot[
+    only marks,
+    mark=square*,
+    mark size=3.8pt,
+    draw=black,
+    fill=black
+]
+coordinates {
+    (4.287,100.00)
+};
+
+% Direct point labels.
+\node[
+    anchor=south west,
+    font=\footnotesize,
+    fill=white,
+    inner sep=1.5pt
+]
+at (axis cs:0.010,52.00)
+{Original};
+
+\node[
+    anchor=north east,
+    font=\footnotesize,
+    text=frontierblue,
+    fill=white,
+    inner sep=1.5pt
+]
+at (axis cs:3.020,90.75)
+{Budget};
+
+\node[
+    anchor=south west,
+    font=\footnotesize,
+    text=frontierorange,
+    fill=white,
+    inner sep=1.5pt
+]
+at (axis cs:3.112,90.25)
+{Balanced};
+
+\node[
+    anchor=north east,
+    font=\footnotesize,
+    text=frontiergreen,
+    fill=white,
+    inner sep=1.5pt
+]
+at (axis cs:4.031,101.25)
+{Performance};
+
+\node[
+    anchor=south east,
+    font=\footnotesize,
+    fill=white,
+    inner sep=1.5pt
+]
+at (axis cs:4.587,90.00)
+{Full GPT-5.5};
+
+\end{axis}
+\end{tikzpicture}
+
+\caption{Measured cost--accuracy operating points on the 400-record
+ProcessBench MATH cohort after output-budget retries. Budget is the frozen
+primary policy. Balanced and Performance are post-hoc exploratory operating
+points. Selective costs include GPT-5.4-mini verification, routed GPT-5.5
+generation, and applicable retries. Full GPT-5.5 includes unconditional
+generation and the same retries. The dashed line is included only as a visual
+guide between the measured operating points.}
+
+\label{fig:cost-accuracy-frontier}
+
+\Description{A cost--accuracy plot with five operating points. The original
+traces have 56 percent accuracy and no intervention cost. Budget reaches
+93.75 percent accuracy at an estimated cost of 2.85 dollars. Balanced reaches
+95.25 percent at 3.312 dollars. Performance reaches 98.25 percent at 4.081
+dollars. Unconditional GPT-5.5 regeneration reaches 100 percent at
+4.287 dollars.}
+
+\end{figure}
+
+\section{Does Process-Level Routing Add Value?}
+\label{routing-value}
+
+The primary comparison changes both the number of GPT-5.5 calls and the
+records receiving them. We therefore use a separate frozen GPT-5.4-mini
+candidate pool to compare detector routing with uniform random routing at an
+identical 215 call budget.
+
+\begin{table}[t]
+\centering
+\caption{Same-budget routing control on the 400-record MATH cohort. The random
+result is the exact finite-population expectation; the bracketed values give
+its central 95\% randomization interval.}
+\label{tab:routing-control}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Routing policy} &
+\textbf{Calls} &
+\textbf{W$\rightarrow$C} &
+\textbf{C$\rightarrow$W} &
+\textbf{Final acc.} \\
+\midrule
+Uniform random & 215 & 78.47 & 8.60 &
+73.47\% [70.75, 76.25] \\
+Frozen detector & 215 & 123 & 12 &
+\textbf{83.75\%} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Detector routing is 10.28 percentage points above the random expectation
+(\(p=9.55\times10^{-15}\), exact one-sided randomization test). The verifier
+selects 151 of the 176 originally incorrect traces and 64 of the 224 correct
+traces. Thus, 70.2\% of routed traces are initially wrong, compared with 13.5\% of the traces that are not routed.
+
+This control isolates the contribution of routing from the contribution of the replacement model. The result does not imply that selective routing matches unconditional regeneration. It shows that, for a fixed generation call budget, process-level risk is substantially more useful than selecting records uniformly.
+
+\section{Transfer to Non-Mathematical Tasks}
+\label{nonmath-transfer}
+
+We next transfer the frozen Budget threshold and the Performance coverage level to fresh BIG-Bench Mistake examples. The completed analysis contains 100 logical-deduction and 100 tracking-shuffled-objects records. The original traces answer 30 of the 200 questions correctly.
+
+The full-regeneration ceiling is also verified separately. All 200 included
+GPT-5.5 responses complete on the first pass, so no retry contributes to their
+100\% accuracy. Gold choices are stored outside the generation inputs and
+outputs and are joined only after the candidate artifact is frozen. Evaluation
+extracts the leading multiple-choice label from each final answer and compares
+it with the separate gold label; all 200 labels match. The excluded
+word-sorting task is not part of this accuracy calculation because its
+generations fail the completion requirement before labels are inspected.
+
+As shown in Table~\ref{tab:nonmath-routing}, Budget routes 130 records and
+raises accuracy from 15.0\% to 71.5\%, with 24.1\% estimated savings relative to unconditional GPT-5.5 regeneration. Performance routes 168 records and reaches 87.5\% accuracy with 5.1\% estimated savings. It retains 145 of the 170 corrections available from unconditional regeneration, or 85.3\%.
+
+\begin{table}[t]
+\centering
+\caption{Transferred selective-escalation policies on 200 completed
+non-mathematical BIG-Bench Mistake records. Performance coverage was fixed
+before labels for this cohort were accessed. Costs are retail-equivalent
+estimates for the two included tasks.}
+\label{tab:nonmath-routing}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Mode} &
+\textbf{GPT-5.5 calls} &
+\textbf{W$\rightarrow$C} &
+\textbf{Final acc.} &
+\textbf{Logical deduction} &
+\textbf{Object tracking} &
+\textbf{Est. cost} &
+\textbf{Savings} \\
+\midrule
+Original traces & 0 & 0 & 15.0\% & 16.0\% & 14.0\% & -- & -- \\
+Budget & 130 & 113 & 71.5\% & 97.0\% & 46.0\% & \$1.207 & 24.1\% \\
+Performance & 168 & 145 & 87.5\% & 100.0\% & 75.0\% & \$1.510 & 5.1\% \\
+Full GPT-5.5 & 200 & 170 & 100.0\% & 100.0\% & 100.0\% & \$1.591 & 0.0\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+The transfer is task-dependent. Budget routes 95 of the 100 logical-deduction records and reaches 97.0\%, but routes only 35 object-tracking records and reaches 46.0\%. Performance raises object-tracking accuracy to 75.0\% by routing 68 records. The result therefore supports transfer of the general selective-escalation principle, but not a claim that one threshold provides the same accuracy--cost trade-off across tasks.
+
+Balanced and Budget select the same 130 records in this cohort because the two thresholds fall on the same side of the observed verifier-score values. We omit the duplicate Balanced row from Table~\ref{tab:nonmath-routing}.
+
+\section{Ground-Truth Detector Validation}
+\label{detector-results}
+
+The routing experiments evaluate final answer utility. We separately use
+ProcessBench GSM8K labels to evaluate whether the verifier identifies and
+localizes process errors.
+
+Table~\ref{tab:detector-heldout} reports results on 300 held-out traces after selecting the detector on a separate 100-trace development set. The selected verifier-only rule improves official ProcessBench F1 from 0.620 to 0.673 and exact trace-label accuracy from 66.7\% to 73.3\%. Its primary advantage is precision: false-positive rate decreases from 13.8\% to 3.4\% while recall remains approximately unchanged.
+
+\begin{table}[t]
+\centering
+\caption{Detector results on 300 held-out ProcessBench GSM8K traces. Intervals
+are 95\% stratified bootstrap intervals from 10,000 paired resamples.}
+\label{tab:detector-heldout}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+\textbf{Metric} &
+\textbf{Weighted verifier--NLI} &
+\textbf{Selected verifier-only} &
+\textbf{Paired change} \\
+\midrule
+Official ProcessBench F1 &
+0.620 [0.549, 0.682] &
+\textbf{0.673 [0.603, 0.735]} &
+\textbf{+0.0528 [0.0161, 0.0907]} \\
+
+Exact trace-label accuracy &
+66.7\% [61.7, 71.3] &
+\textbf{73.3\% [69.0, 77.7]} &
+\textbf{+6.7 pp [3.3, 10.0]} \\
+
+First-error localization &
+48.4\% [40.6, 56.1] &
+51.6\% [43.9, 59.4] &
++3.2 pp [-0.6, 7.7] \\
+
+Trace precision &
+84.5\% [79.2, 90.0] &
+\textbf{95.6\% [91.8, 99.1]} &
+\textbf{+11.1 pp [5.7, 16.3]} \\
+
+Trace recall &
+70.3\% [63.2, 77.4] &
+69.7\% [62.6, 76.8] &
+-0.6 pp [-4.5, 3.2] \\
+
+Trace false-positive rate &
+13.8\% [8.3, 19.3] &
+\textbf{3.4\% [0.7, 6.9]} &
+\textbf{-10.3 pp [-15.9, -5.5]} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+In raw counts, the verifier-only detector reduces false positives on correct
+traces from 20 to five while detecting 108 of the 155 erroneous traces,
+compared with 109 for the weighted reference. Exact first-error localizations increase from 75 to 80.
+
+These results do not prove that contradiction analysis is generally
+unhelpful. They show that the evaluated RoBERTa-NLI contribution does not
+improve the selected detector at the tested weight. A fixed-threshold
+diagnostic produces the same general pattern: verifier-only scoring has a 2.8\% false-positive rate, compared with 13.8\% for the weighted rule and 71.7\% for contradiction-only scoring at \(\tau=0.20\).
+
+\section{Output-Budget Sensitivity}
+\label{output-budget-results}
+
+Output length affects both correctness and cost. In the MATH experiment, three of the 400 GPT-5.5 responses reach the original 1,600-token limit. All three complete and become correct when retried with a 3,200-token limit. The primary
+results in Table~\ref{tab:math-frontier} include these measured retries.
+
+The effect is more severe for BIG-Bench word sorting. All 100 first-pass
+responses reach the 3,200-token limit, and 99 remain incomplete when retried
+with a 6,400-token limit.
+
+\begin{table}[H]
+\centering
+\caption{Observed output-budget sensitivity.}
+\label{tab:output-budget}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Cohort} &
+\textbf{First cap} &
+\textbf{Capped first pass} &
+\textbf{Incomplete after retry} \\
+\midrule
+ProcessBench MATH & 1,600 & 3/400 & 0/3 at 3,200 \\
+BIG-Bench word sorting & 3,200 & 100/100 & 99/100 at 6,400 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Word sorting was excluded from the reported non-mathematical accuracy analysis after inspecting completion status but before
+accessing gold labels. A third generation attempt was not performed because
+the remaining prepaid research budget was insufficient. The failed requests
+remain part of the execution record but are not included in the hypothetical
+two-task deployment costs in Table~\ref{tab:nonmath-routing}.
+
+The contrast shows why output budgets should be treated as an experimental
+variable rather than an implementation detail. A modest retry resolves the
+MATH failures, whereas increasing the limit does not resolve the word-sorting failure mode.
+
+\section{Acceptance and Repair-Scope Ablations}
+\label{acceptance-repair-results}
+
+The primary GPT-5.5 candidates contain no measured regressions after retries, so they do not provide a meaningful test of regression-aware acceptance. We therefore analyze acceptance on the earlier frozen GPT-5.4-mini MATH candidate pool, which contains both corrections and regressions.
+
+\begin{table}[t]
+\centering
+\caption{Acceptance and repair-scope ablations on the frozen 400-record
+GPT-5.4-mini MATH candidate pool. Oracle uses gold correctness and is
+diagnostic only.}
+\label{tab:acceptance-repair}
+\renewcommand{\arraystretch}{1.10}
+\small
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Candidate mode} &
+\textbf{Acceptance policy} &
+\textbf{Final acc.} &
+\textbf{W$\rightarrow$C} &
+\textbf{C$\rightarrow$W} &
+\textbf{Accepted/attempted} \\
+\midrule
+Suffix repair & Risk-Only & 80.50\% & 105 & 7 & 187/215 \\
+Full regeneration & Risk-Only & \textbf{83.75\%} & \textbf{122} & 11 & 208/215 \\
+\midrule
+Suffix repair & Updated Judge & 67.00\% & 45 & 1 & 96/215 \\
+Full regeneration & Updated Judge & \textbf{70.25\%} & \textbf{58} & 1 & 112/215 \\
+\midrule
+Suffix repair & Oracle Guard & 82.25\% & 105 & 0 & 180/215 \\
+Full regeneration & Oracle Guard & \textbf{86.50\%} & \textbf{122} & 0 & 197/215 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Under full regeneration, Risk-Only produces 122 corrections and 11
+regressions. Updated Judge reduces the regressions from 11 to one, but it also reduces the corrections from 122 to 58. It therefore removes 90.9\% of the regressions while retaining only 47.5\% of the corrections. Oracle Guard
+reaches 86.5\% with no regressions, showing that a better operating point exists among the frozen candidates but is not identified reliably by the current judge.
+
+Full regeneration also achieves higher accuracy than suffix repair under every reported policy. The differences are 3.25 points under Risk-Only and 3.25 points under Updated Judge. The experiment nevertheless gives no worthwhile evidence that preserving the prefix makes intervention more accurate. Earlier token accounting likewise shows that suffix repair can be more expensive because the retained trace and repair instructions increase prompt length.
+
+These results motivate the use of full regeneration as the primary escalation action. Suffix repair remains a useful localization-based ablation, while acceptance remains an optional safety mechanism for settings in which correct-to-wrong transitions are more costly than missed corrections.
+
+\section{Overall Findings}
+\label{overall-findings}
+
+The experiments support five conclusions.
+
+First, the verifier supplies a meaningful process-level signal. It achieves
+0.673 ProcessBench F1 and 95.6\% trace precision on held-out labeled traces.
+
+Second, this signal can allocate a limited strong-model budget effectively.
+The frozen MATH Budget policy reaches 93.75\% accuracy with 33.5\% estimated
+savings relative to unconditional GPT-5.5 regeneration. At an identical
+generation-call budget, detector routing is 10.28 accuracy points above uniform random routing.
+
+Third, selective escalation exposes an accuracy--cost frontier rather than a
+single universally optimal threshold. On MATH, the exploratory Performance
+mode reaches 98.25\% accuracy with 4.8\% estimated savings. When its coverage level is transferred to the non-mathematical cohort before unblinding, it reaches 87.5\% with 5.1\% estimated savings.
+
+Fourth, the trade-off is task-dependent. The transferred policies perform much better on logical deduction than on object tracking, and the word-sorting generation failure shows that output length can dominate both reliability and cost.
+
+Finally, candidate generation and candidate acceptance are separate problems. Full regeneration is the strongest evaluated repair mode, but the current acceptance judge suppresses useful corrections along with regressions. StepGuard's strongest present result is therefore selective allocation of a more capable model, while improved acceptance calibration remains an important extension.
+
+
+\chapter{Limitations}
+\label{limitations}
+
+\paragraph{Experimental scope.}
+The primary experiment contains 400 ProcessBench MATH records with answers
+supported by the numeric normalizer. Each record contains one original
+Qwen2.5-Math-72B-Instruct trace and one frozen GPT-5.5 regeneration. The
+non-mathematical transfer study contains 200 completed records from logical
+deduction and tracking shuffled objects. These experiments provide evidence
+across mathematical and symbolic reasoning, but they do not establish that the same operating points transfer to arbitrary tasks, source models, or
+strong-model providers.
+
+The large accuracy gains also reflect a cross-tier capability difference:
+StepGuard selectively replaces outputs from a weaker source model with outputs from GPT-5.5. The same-budget random-routing control shows that the verifier allocates these calls meaningfully, but it does not imply that routing alone accounts for the complete improvement. In the homogeneous-model control, selective intervention improves accuracy by only one percentage point, and the change is not statistically significant. The present evidence therefore supports selective allocation of a stronger model rather than universal self-correction with the same model.
+
+\paragraph{Confirmatory and exploratory results.}
+The verifier-only detector and its Budget threshold were selected on
+development data and frozen before the primary MATH generation. Budget is
+therefore the primary operating point. Balanced, Performance, and the complete MATH cost--accuracy curve were constructed after observing the MATH outcomes and should be treated as exploratory.
+
+The Performance coverage level was transferred to the non-mathematical cohort before its labels were accessed. However, that study required a scope adjustment after a completion status audit. Word sorting was excluded because all 100 first-pass responses reached the output limit and 99 remained incomplete after a larger-budget retry. The amendment was made before gold label access, but the result is not equivalent to a fully completed preregistered three-task study. Fresh evaluation on additional tasks is required before treating Performance as a generally calibrated policy.
+
+\paragraph{Ground-truth coverage.}
+ProcessBench labels apply to the original benchmark traces and identify the
+first erroneous step. They do not independently label every later reasoning
+step, the GPT-5.5 regenerations, or the BIG-Bench Mistake traces. As such, the paper reports ground-truth process precision, recall, and localization only where ProcessBench annotations support them. The non-mathematical transfer study evaluates final-answer correctness rather than process-level
+localization.
+
+The verifier score is an operating signal rather than a calibrated probability of error. A score threshold can rank traces usefully without having a direct probabilistic interpretation. Domain-specific calibration would be necessary before using these scores to make high-stakes decisions.
+
+\paragraph{Generation variance and benchmark exposure.}
+Each condition uses one frozen generation per record, apart from the documented output cap retries. The experiments therefore do not estimate variation across decoding seeds, repeated verifier judgments, or multiple repair candidates. Repeated trials could plausibly change both the measured accuracy and the shape of the cost--accuracy frontier.
+
+We also cannot rule out benchmark exposure during model training. This is
+particularly relevant because GPT-5.5 reaches 100\% on the completed cohorts
+after the MATH retries. The results demonstrate the behavior of the evaluated routing system on these records, but they should not be interpreted as an uncontaminated measurement of general reasoning ability.
+
+\paragraph{Output-budget dependence.}
+The experiments show that an output limit can change apparent correctness. A
+larger retry resolves all three capped MATH responses, whereas it does not
+resolve the systematic word-sorting failure. Output-budget sensitivity is
+therefore model and task dependent. Treating capped responses as ordinary
+incorrect answers without reporting completion status could confuse reasoning quality with generation length.
+
+A third word-sorting attempt was not performed because the remaining prepaid
+research budget was insufficient. This financial constraint affected the
+completed task scope but not the decision based on answer labels. The failed
+requests and retries remain disclosed as execution overhead.
+
+\paragraph{Cost accounting.}
+Reported dollar values are retail-equivalent estimates based on provider prices recorded at the time of the experiments based on the OpenAI website. Selective generation cost is estimated from pooled token usage because per-record generation usage was not retained. Prices may change, and the estimates should be confirmed before deployment for full accuracy.
+
+The primary cost comparison covers the evaluated routing configuration:
+GPT-5.4-mini verification followed by selective GPT-5.5 regeneration and direct replacement. It does not include the optional candidate-verification and acceptance-judge calls evaluated in the separate safety ablation. Adding those stages would increase cost. Additionally, the two task non-mathematical deployment estimate excludes the failed word-sorting calls, although those calls remain part of the reported experimental execution cost.
+
+Cost savings should not be interpreted as equivalent reductions in latency,
+energy consumption, or provider capacity. The study measures token-based
+retail-equivalent cost and strong-model call coverage. It does not directly
+measure hardware energy, carbon emissions, or provider-side batching.
+
+\paragraph{Regression-aware acceptance.}
+The measured GPT-5.5 candidates introduce no correct-to-wrong transitions after the documented retries, leaving little opportunity to evaluate acceptance in the primary experiment. Regression-aware policies are therefore evaluated on the earlier GPT-5.4-mini candidate pool, where both corrections and regressions occur.
+
+On that pool, Updated Judge removes 10 of 11 Risk-Only regressions but also
+removes more than half of the available corrections. Oracle Guard demonstrates that a safer and more accurate candidate subset exists, but it uses gold labels and is not deployable. The current acceptance judge should therefore be viewed as a conservative safety mechanism rather than a solved component of the framework.
+
+\paragraph{Deployment considerations.}
+Selective escalation sends the traces judged most difficult or risky to a more capable provider. In applications involving private or sensitive data, this routing decision may have privacy, governance, and data-retention implications that are not represented by benchmark evaluation. Deployment would require provider-specific data controls and an appropriate fallback when verification or generation fails. The present results do not justify autonomous use in high stakes settings without domain-specific validation and human oversight.
+
+
+\chapter{Conclusion}
+\label{conclusion}
+
+This paper presents StepGuard as a process-guided selective-escalation
+framework. Rather than applying a stronger model to every input, StepGuard uses a lower-cost verifier to identify risky reasoning traces and allocate
+strong-model computation where it is expected to have the greatest value. The framework separates process verification, routing, candidate generation, and optional regression-aware acceptance so that the contribution of each stage can be measured independently.
+
+Ground-truth evaluation on 300 held-out ProcessBench GSM8K traces shows that
+the selected verifier-only detector achieves an official ProcessBench F1 of
+0.673, trace precision of 95.6\%, and a false-positive rate of 3.4\%. On the
+400-record ProcessBench MATH cohort, the frozen Budget policy raises accuracy from 56.0\% to 93.75\% while using 215 of the 400 possible GPT-5.5 generation calls. Including verification and measured retry costs, this represents 33.5\% estimated savings relative to unconditional GPT-5.5 regeneration, which reaches 100\% accuracy. At the same generation-call budget, detector routing is 10.28 accuracy points above uniform random routing, providing direct evidence that process-level risk improves the allocation of strong-model calls.
+
+The results also reveal an accuracy--cost frontier. The exploratory Performance mode reaches 98.25\% accuracy on MATH with 4.8\% estimated savings. When its coverage level is transferred to the completed non-mathematical cohort before label access, it raises accuracy from 15.0\% to 87.5\% while retaining 5.1\% estimated savings. The transferred Budget policy reaches 71.5\% with 24.1\% estimated savings. These results show that selective escalation can support different operating missions, although the appropriate point depends on the task and requires fresh calibration.
+
+The ablations revise two assumptions from the initial framework design.
+Complete regeneration performs better than targeted suffix repair in the
+evaluated MATH conditions and is not inherently more expensive. In addition,
+the current acceptance judge removes most observed regressions but also rejects many useful corrections. Full regeneration is therefore the primary escalation action in the revised framework, while regression-aware acceptance remains an optional safety mechanism whose calibration requires further improvement.
+
+StepGuard does not match the maximum accuracy of unconditional strong-model
+generation at every selective operating point. Its contribution is instead to make the allocation decision explicit and measurable: it identifies which
+traces should receive more capable generation, quantifies the accuracy lost
+when calls are withheld, and exposes the cost of additional safety checks.
+This is useful when access to the stronger model is constrained by price,
+latency, throughput, or provider capacity.
+
+The next steps are to validate the frontier on fresh and more diverse tasks,
+repeat generation across multiple seeds, develop task-aware and output-aware
+routing policies, and improve acceptance so that regressions can be prevented without discarding a large fraction of valid corrections. A cheaper verifier or a cascaded detector could further reduce routing overhead. Together, these directions move StepGuard toward a modular reasoning system in which model capability is allocated according to measured process risk rather than applied uniformly.
+
+
+%%
+%% The next two lines define the bibliography style to be used, and
+%% the bibliography file.
+
+\begingroup
+\singlespacing
+\setlength{\bibsep}{\baselineskip}
+\IfFileExists{references.bib}{%
+  \clearpage
+  \phantomsection
+  \addcontentsline{toc}{chapter}{References}
+  \bibliographystyle{IEEEtranN}
+  \bibliography{references}
+}{%
+  \PackageWarningNoLine{StepGuardThesis}{The bibliography file references.bib is missing}
+}
+\endgroup
+
+\end{document}

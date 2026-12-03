@@ -1,0 +1,36 @@
+# OUTPUT-BUDGET SENSITIVITY CHECK ONLY.
+# This versioned run retries the three responses that ended incomplete at the
+# frozen 1,600-token cap. It must be reported separately from the primary run.
+
+run_name: "processbench_math_numeric_openai_gpt_5_5_output_cap_retry3_v1"
+dataset_path: "data/prepared/processbench/math_numeric_gpt_5_5_output_cap_retry_v1/math_numeric_gpt_5_5_output_cap_retry_3_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "math"
+
+experiment:
+  protocol_id: "processbench_math_numeric_gpt_5_5_output_cap_sensitivity_v1"
+  role: "predeclared_output_budget_sensitivity"
+  parent_run: "processbench_math_numeric_openai_gpt_5_5_400_regeneration_v1"
+  source_records: 3
+  gold_blinded: true
+  replacement_policy: "report sensitivity separately; do not overwrite primary outputs"
+
+model:
+  provider: "openai"
+  name: "gpt-5.5-2026-04-23"
+  prompt_id: "cot_steps_v1"
+  reasoning_effort: "medium"
+  max_output_tokens: 3200
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 3
+  generation_chunk_size: 3
+  metrics_flush_interval_events: 1
+  request_timeout_seconds: 240.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+

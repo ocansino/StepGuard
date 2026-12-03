@@ -53,6 +53,8 @@ data/runs/
 # full external datasets in Git.
 data/raw/processbench/
 data/prepared/processbench/
+data/raw/bigbench_mistake/
+data/prepared/bigbench_mistake/
 data/raw/strategyqa_extension_*.json
 data/raw/manifest.strategyqa_extension_*.json
 data/prepared/strategyqa_extension_*.jsonl

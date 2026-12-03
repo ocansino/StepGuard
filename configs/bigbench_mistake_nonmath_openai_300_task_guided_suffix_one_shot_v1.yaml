@@ -1,0 +1,62 @@
+# SECONDARY POST-DETECTOR-UNBLINDING INTERVENTION STUDY.
+# Candidate generation remains gold-blind. The task-guided detector, one-shot
+# candidate count, acceptance policies, and all thresholds are frozen here.
+
+run_name: "bigbench_mistake_nonmath_openai_300_task_guided_suffix_one_shot_v1"
+dataset_path: "data/prepared/bigbench_mistake/intervention_v1/heldout_300_task_guided_scored_inputs.jsonl"
+output_dir: "data/runs"
+task_profile: "bigbench_mistake"
+
+experiment:
+  protocol_id: "bigbench_mistake_nonmath_intervention_v1"
+  role: "secondary_post_detector_unblinding_intervention_extension"
+  primary_endpoint: "final_answer_accuracy_under_suffix_repair_and_judge_guard"
+  intervention_manifest: "data/prepared/bigbench_mistake/intervention_v1/intervention_manifest.json"
+  scored_inputs_sha256: "b642c7ec5bc3c7ca031c8310362e2d86ec3ae1ff3b0f549482de7a75e54d281c"
+  source_detector_predictions_sha256: "a3e5482ca20af59ce8d50a610f04047617b1af282a0a8666ee05bf2d34a43ad8"
+  source_records: 300
+  expected_triggers: 196
+  candidates_per_trigger: 1
+  candidate_gold_blinded: true
+  detector_outcomes_known_before_candidate_protocol: true
+  candidate_outcomes_unknown_at_protocol_freeze: true
+  reuse_original_scores: true
+
+model:
+  provider: "openai"
+  name: "gpt-5.4-mini-2026-03-17"
+  prompt_id: "bigbench_mistake_suffix_repair_v1"
+  temperature: 0.2
+  max_output_tokens: 1600
+
+verifier:
+  prompt_contract: "bigbench_task_guided_probability_array_v2"
+  max_output_tokens: 400
+
+candidate_generation:
+  mode: "suffix_repair"
+
+execution:
+  metrics_enabled: true
+  max_concurrency: 10
+  candidate_chunk_size: 25
+  nli_batch_size: 32
+  metrics_flush_interval_events: 25
+  request_timeout_seconds: 120.0
+  max_retries: 2
+  retry_base_delay_seconds: 1.0
+  retry_jitter_fraction: 0.2
+  openai_requests_per_minute: 500
+  rate_limit_headroom_fraction: 0.8
+
+scoring:
+  risk_threshold: 0.05
+  improvement_threshold: 0.02
+  max_iters: 1
+  risk_formula: "verifier_only"
+
+repair_acceptance:
+  mode: "judge_guard"
+  support_tolerance: 0.05
+  max_regression_risk: 0.35
+
